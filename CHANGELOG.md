@@ -1,3 +1,11 @@
+# 1.1.14
+
+- [build](Makefile) Now uses alpine:3.25 (asterisk:22.11.0).
+- [build](Makefile) Now sets `PHP_VER=php85`.
+- [build](Makefile) Now sets `BLD_CVER ?= ast220` to match codec and asterisk versions.
+- [build](Dockerfile) Removes `asterisk-alsa` because the package is no longer available.
+- [build](sub/module/phpami) Updates the `phpami` submodule to the latest version (1.1.5).
+
 # 1.1.13
 
 - [build](Makefile) Now use alpine:3.23 (asterisk:20.15.2).

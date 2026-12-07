@@ -5,13 +5,14 @@
 
 -include    *.mk
 
-BLD_ARG  ?= --build-arg DIST=alpine --build-arg REL=3.23 --build-arg PHP_VER=php84
+BLD_ARG  ?= --build-arg DIST=alpine --build-arg REL=3.25 --build-arg PHP_VER=php85
+BLD_ARC  ?= --platform=linux/amd64
 BLD_REPO ?= mlan/asterisk
 BLD_VER  ?= latest
 BLD_TGT  ?= full
 BLD_TGTS ?= mini base full xtra
 BLD_CMT  ?= HEAD
-BLD_CVER ?= ast200
+BLD_CVER ?= ast220
 BLD_DNLD ?= curl -o
 BLD_KIT  ?= DOCKER_BUILDKIT=1
 
@@ -39,7 +40,7 @@ build-all: $(addprefix build_,$(BLD_TGTS))
 build: build_$(BLD_TGT)
 
 build_%: pre_build
-	$(BLD_KIT) docker build $(BLD_ARG) --target $* \
+	$(BLD_KIT) docker build $(BLD_ARC) $(BLD_ARG) --target $* \
 	$(addprefix --tag $(BLD_REPO):,$(call bld_tags,$*,$(BLD_VER))) .
 
 pre_build: Dockerfile pre_autoban pre_codecs

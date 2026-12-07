@@ -147,7 +147,6 @@ COPY	sub/*/module $DOCKER_DL_DIR/
 #
 
 RUN	apk --no-cache --update add \
-	asterisk-alsa \
 	alsa-plugins-pulse \
 	asterisk-sounds-en \
 	sox

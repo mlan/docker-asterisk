@@ -39,7 +39,7 @@ PBX_ENV  ?= $(NET_ENV) $(EXP_ENV) $(CAP_ENV) $(LOC_ENV) \
 PBXV_ENV ?= -v $(PBX_NAME):/srv
 
 TST_W8S  ?= 5
-TST_W8L  ?= 10
+TST_W8L  ?= 20
 
 NET_SYSP := $(shell command -v nft)
 

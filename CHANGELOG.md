@@ -5,6 +5,7 @@
 - [build](Makefile) Now sets `BLD_CVER ?= ast220` to match codec and asterisk versions.
 - [build](Dockerfile) Removes `asterisk-alsa` because the package is no longer available.
 - [build](sub/module/phpami) Updates the `phpami` submodule to the latest version (1.1.5).
+- [asterisk](src/asterisk/config/musiconhold.conf) Now sets `directory=/var/lib/asterisk/moh`.
 
 # 1.1.13
 

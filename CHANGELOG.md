@@ -12,6 +12,7 @@
 - [build](.github/workflows/testimage.yml) Now also runs test (7), with `continue-on-error`.
 - [test](test/Makefile) Tests (5) to (7) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
 - [repo](README.md) Proofread documentation and code comments.
+- [asterisk](src/asterisk/config/modules.conf) Now sets `noload => res_pjsip_transport_websocket.so`. Otherwise pjproject runs out of module slots and `res_pjsip_messaging` fails to load, breaking SIP MESSAGE and thus SMS. Existing installations keep their `modules.conf`, so add this line manually.
 
 # 1.1.14
 

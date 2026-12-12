@@ -8,9 +8,10 @@
 - [build](Makefile) Removed nonexistent target `test-up` from `TST_TGTE`.
 - [test](test/Makefile) Added test (5), a SIP call with audio between two instances, verifying that RTP packets are received.
 - [test](test/Makefile) Added test (6), verifying that autoban jails an address after repeated failed logins and drops its packets, while another address can still call.
-- [test](test/Makefile) Added test (7), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
-- [build](.github/workflows/testimage.yml) Now also runs test (7), with `continue-on-error`.
-- [test](test/Makefile) Tests (5) to (7) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
+- [test](test/Makefile) Added test (7), verifying WebSMS: an SMS posted to `websmsd` reaches a phone as a SIP MESSAGE, and a SIP MESSAGE from a phone to an external number is posted to a mock ITSP by `websms`.
+- [test](test/Makefile) Added test (8), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
+- [build](.github/workflows/testimage.yml) Now also runs test (8), with `continue-on-error`.
+- [test](test/Makefile) Tests (5) to (8) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
 - [repo](README.md) Proofread documentation and code comments.
 - [asterisk](src/asterisk/config/modules.conf) Now sets `noload => res_pjsip_transport_websocket.so`. Otherwise pjproject runs out of module slots and `res_pjsip_messaging` fails to load, breaking SIP MESSAGE and thus SMS. Existing installations keep their `modules.conf`, so add this line manually.
 

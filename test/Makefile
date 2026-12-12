@@ -48,14 +48,21 @@ BAN_TGT  ?= full
 BAN_MAX  ?= 15
 BAN_CALL  = docker exec $(CALL_C) asterisk -x \
 	"channel originate PJSIP/milliwatt@auth-b application Wait 3"
+SMS_TGT  ?= full
+SMS_JOHN  = +12025550160
+SMS_EXT   = +15017122661
+SMS_REQ   = Body=Hello+out&From=%2B12025550160&To=%2B15017122661
+SMS_ITSP  = /usr/share/itsp.php
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
 ECHO_PCT ?= 50
 CALL_SEED = /usr/share/asterisk/config
-CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf
+CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf \
+	websms.conf
 CALL_ENV ?= $(NET_ENV) $(CAP_ENV) \
-$(foreach f,$(CALL_CONF),-v $(CURDIR)/sip/$(f):$(CALL_SEED)/$(f):ro)
+$(foreach f,$(CALL_CONF),-v $(CURDIR)/sip/$(f):$(CALL_SEED)/$(f):ro) \
+-v $(CURDIR)/sip/itsp.php:$(SMS_ITSP):ro
 
 #
 # $(call tst_wait,test-pbx) -> poll until asterisk in test-pbx is fully booted
@@ -94,7 +101,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6)
+test-all: $(addprefix test_,1 2 3 4 5 6 7)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -218,19 +225,22 @@ test-call_5 test-call_6:
 	$(call tst_rtp,$(CALL_A),$(CALL_MIN),0)
 
 #
-# test (7) needs internet access and is not part of test-all
+# test (7) WebSMS. pbx-b is the PBX, whereas pbx-c is both the phone of
+# john.doe and the mock ITSP. The numbers must match those in test/sip.
 #
 test-up_7: test-up-net sip/extensions_local.conf
 	#
 	#
 	#
-	# test (7) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# test (7) WebSMS, incoming and outgoing SMS, $(SMS_TGT)
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	for n in b c; do \
+	docker run -d $(CALL_ENV) --name $(TST_NAME)-pbx-$$n \
+	--hostname $(TST_NAME)-pbx-$$n --network-alias pbx-$$n \
+	$(TST_REPO):$(call bld_tag,$(SMS_TGT),$(TST_VER)) || exit 1; done
 
-test_7: test-up_7 test-wait_7 test-call_7 test-down_7
+test_7: test-up_7 test-wait_7 test-sms_7 test-down_7
 	#
 	#
 	# test (7) success ☺
@@ -239,18 +249,66 @@ test_7: test-up_7 test-wait_7 test-call_7 test-down_7
 	#
 
 test-wait_7:
+	($(call tst_wait,$(CALL_B))) && ($(call tst_wait,$(CALL_C)))
+
+test-sms_7:
+	# pbx-c starts the mock ITSP
+	docker exec -d $(CALL_C) php -S 0.0.0.0:8080 $(SMS_ITSP)
+	# incoming: the ITSP posts to websmsd on pbx-b, which sends a SIP MESSAGE
+	# to the contact of john.doe, pbx-c
+	docker exec $(CALL_C) curl -s --data-urlencode To=$(SMS_JOHN) \
+	--data-urlencode From=$(SMS_EXT) --data-urlencode "Body=Hello in" \
+	http://pbx-b/hook | grep -q "SMS received"
+	for i in $$(seq $(CALL_W8T)); do \
+	sms=$$(docker exec $(CALL_C) asterisk -x "dialplan show globals" \
+	| sed -n 's/.*TEST_SMS=//p'); \
+	[ -n "$$sms" ] && break; sleep 1; done; \
+	echo "$(CALL_C) received message: $$sms"; \
+	echo "$$sms" | grep -qF "$(SMS_EXT)@" && echo "$$sms" | grep -qF "|Hello in"
+	# outgoing: john.doe on pbx-c sends a SIP MESSAGE to an external number,
+	# which pbx-b posts to the ITSP using websms
+	docker exec $(CALL_C) asterisk -x \
+	"channel originate Local/s@test_sms_send application Wait 1"
+	for i in $$(seq $(CALL_W8T)); do \
+	req=$$(docker exec $(CALL_C) cat /tmp/itsp.log 2>/dev/null); \
+	[ -n "$$req" ] && break; sleep 1; done; \
+	echo "ITSP received request: $$req"; \
+	[ "$$req" = "$(SMS_REQ)" ]
+
+#
+# test (8) needs internet access and is not part of test-all
+#
+test-up_8: test-up-net sip/extensions_local.conf
+	#
+	#
+	#
+	# test (8) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_8: test-up_8 test-wait_8 test-call_8 test-down_8
+	#
+	#
+	# test (8) success ☺
+	#
+	#
+	#
+
+test-wait_8:
 	$(call tst_wait,$(CALL_A))
 
 #
 # pbx-a calls the echo service with a tone. The echoed packets must be
 # received and be about as many as those sent.
 #
-test-call_7:
+test-call_8:
 	docker exec $(CALL_A) asterisk -x \
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7:
+test-down_5 test-down_6 test-down_7 test-down_8:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 sip/extensions_local.conf: ../src/privatedial/config/extensions_local.conf sip/extensions_test.conf

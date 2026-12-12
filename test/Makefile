@@ -41,8 +41,13 @@ TST_W8T  ?= 60
 CALL_TGT ?= full
 CALL_A   ?= $(TST_NAME)-pbx-a
 CALL_B   ?= $(TST_NAME)-pbx-b
+CALL_C   ?= $(TST_NAME)-pbx-c
 CALL_MIN ?= 50
 CALL_W8T ?= 15
+BAN_TGT  ?= full
+BAN_MAX  ?= 15
+BAN_CALL  = docker exec $(CALL_C) asterisk -x \
+	"channel originate PJSIP/milliwatt@auth-b application Wait 3"
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -89,7 +94,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5)
+test-all: $(addprefix test_,1 2 3 4 5 6)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -155,28 +160,22 @@ test-wait_5:
 	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B)))
 
 #
-# pbx-a calls pbx-b, which answers with a tone. pbx-a hangs up after a few
-# seconds and stores its RTP statistics, which must show received packets.
-#
-test-call_5:
-	docker exec $(CALL_A) asterisk -x \
-	"channel originate PJSIP/milliwatt@pbx-b extension s@test_call"
-	$(call tst_rtp,$(CALL_A),$(CALL_MIN),0)
-
-#
-# test (6) needs internet access and is not part of test-all
+# test (6) autoban jails pbx-c after repeated failed logins to pbx-b, while
+# pbx-a, the control, can still call pbx-b with audio
 #
 test-up_6: test-up-net sip/extensions_local.conf
 	#
 	#
 	#
-	# test (6) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# test (6) autoban jails repeated failed logins, $(BAN_TGT)
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	for n in a b c; do \
+	docker run -d $(CALL_ENV) --name $(TST_NAME)-pbx-$$n \
+	--hostname $(TST_NAME)-pbx-$$n --network-alias pbx-$$n \
+	$(TST_REPO):$(call bld_tag,$(BAN_TGT),$(TST_VER)) || exit 1; done
 
-test_6: test-up_6 test-wait_6 test-call_6 test-down_6
+test_6: test-up_6 test-wait_6 test-ban_6 test-call_6 test-down_6
 	#
 	#
 	# test (6) success ☺
@@ -185,19 +184,74 @@ test_6: test-up_6 test-wait_6 test-call_6 test-down_6
 	#
 
 test-wait_6:
+	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B))) \
+	&& ($(call tst_wait,$(CALL_C)))
+
+test-ban_6:
+	# pbx-b has nobody in jail and rejects the wrong password of pbx-c
+	[ -z "$$(docker exec $(CALL_B) autoban list jail)" ]
+	docker exec $(CALL_C) asterisk -x "pjsip set history on"
+	$(BAN_CALL); sleep 1
+	docker exec $(CALL_C) asterisk -x "pjsip show history" \
+	| grep -q "401 Unauthorized"
+	# pbx-c repeats failed logins until pbx-b jails it
+	ip=$$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $(CALL_C)); \
+	for i in $$(seq $(BAN_MAX)); do \
+	$(BAN_CALL); sleep 0.5; \
+	docker exec $(CALL_B) autoban list jail | grep -qw "$$ip" \
+	&& { echo "$(CALL_C) ($$ip) jailed after $$((i + 1)) failed logins"; exit 0; }; \
+	done; echo "$(CALL_C) ($$ip) not jailed after $$(($(BAN_MAX) + 1)) failed logins"; exit 1
+	# pbx-b drops all packets from the jailed pbx-c
+	docker exec $(CALL_C) asterisk -x "pjsip set history clear"
+	$(BAN_CALL); sleep 4
+	n=$$(docker exec $(CALL_C) asterisk -x "pjsip show history" | grep -c "<=="); \
+	echo "$(CALL_C) received $$n SIP responses while jailed"; [ $$n -eq 0 ]
+
+#
+# pbx-a calls pbx-b, which answers with a tone. pbx-a hangs up after a few
+# seconds and stores its RTP statistics, which must show received packets.
+# In test (6) pbx-a is the control, which is not jailed.
+#
+test-call_5 test-call_6:
+	docker exec $(CALL_A) asterisk -x \
+	"channel originate PJSIP/milliwatt@pbx-b extension s@test_call"
+	$(call tst_rtp,$(CALL_A),$(CALL_MIN),0)
+
+#
+# test (7) needs internet access and is not part of test-all
+#
+test-up_7: test-up-net sip/extensions_local.conf
+	#
+	#
+	#
+	# test (7) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_7: test-up_7 test-wait_7 test-call_7 test-down_7
+	#
+	#
+	# test (7) success ☺
+	#
+	#
+	#
+
+test-wait_7:
 	$(call tst_wait,$(CALL_A))
 
 #
 # pbx-a calls the echo service with a tone. The echoed packets must be
 # received and be about as many as those sent.
 #
-test-call_6:
+test-call_7:
 	docker exec $(CALL_A) asterisk -x \
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6:
-	docker rm -fv $(CALL_A) $(CALL_B) 2>/dev/null || true
+test-down_5 test-down_6 test-down_7:
+	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 sip/extensions_local.conf: ../src/privatedial/config/extensions_local.conf sip/extensions_test.conf
 	cat $^ > $@

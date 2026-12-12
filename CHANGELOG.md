@@ -7,9 +7,10 @@
 - [test](test) Removed unused `ssl.mk` and the `ssl` and `acme` directories.
 - [build](Makefile) Removed nonexistent target `test-up` from `TST_TGTE`.
 - [test](test/Makefile) Added test (5), a SIP call with audio between two instances, verifying that RTP packets are received.
-- [test](test/Makefile) Added test (6), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
-- [build](.github/workflows/testimage.yml) Now also runs test (6), with `continue-on-error`.
-- [test](test/Makefile) Tests (5) and (6) now use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
+- [test](test/Makefile) Added test (6), verifying that autoban jails an address after repeated failed logins and drops its packets, while another address can still call.
+- [test](test/Makefile) Added test (7), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
+- [build](.github/workflows/testimage.yml) Now also runs test (7), with `continue-on-error`.
+- [test](test/Makefile) Tests (5) to (7) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
 
 # 1.1.14
 

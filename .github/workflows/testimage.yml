@@ -22,4 +22,4 @@ jobs:
 
     - name: Run SIP echo test (needs internet, sip2sip.info)
       continue-on-error: true
-      run: make test_6
+      run: make test_7

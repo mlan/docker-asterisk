@@ -43,6 +43,10 @@ CALL_A   ?= $(TST_NAME)-pbx-a
 CALL_B   ?= $(TST_NAME)-pbx-b
 CALL_MIN ?= 50
 CALL_W8T ?= 15
+ECHO_TGT ?= mini
+ECHO_EXT ?= 4444
+ECHO_MIN ?= 100
+ECHO_PCT ?= 50
 CALL_SEED = /usr/share/asterisk/config
 CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf
 CALL_ENV ?= $(NET_ENV) \
@@ -55,6 +59,21 @@ tst_wait = for i in $$(seq $(TST_W8T)); do \
 	docker exec $(1) asterisk -x "core waitfullybooted" 2>/dev/null \
 	| grep -q "fully booted" && exit 0; sleep 1; done; \
 	echo "$(1) not fully booted within $(TST_W8T)s"; exit 1
+
+#
+# $(call tst_rtp,test-pbx-a,50,0) -> poll test-pbx-a for the RTP statistics
+# stored by the test dialplan in the global TEST_RTCP and require at least
+# 50 received packets and that received is at least 0 percent of sent.
+#
+tst_rtp = for i in $$(seq $(CALL_W8T)); do \
+	st=$$(docker exec $(1) asterisk -x "dialplan show globals" \
+	| sed -n 's/.*TEST_RTCP=//p'); \
+	[ -n "$$st" ] && break; sleep 1; done; \
+	rx=$$(echo "$$st" | sed -n 's/.*;rxcount=\([0-9]*\).*/\1/p'); \
+	tx=$$(echo "$$st" | sed -n 's/.*;txcount=\([0-9]*\).*/\1/p'); \
+	rx=$${rx:-0}; tx=$${tx:-0}; \
+	echo "$(1) sent $$tx and received $$rx RTP packets (minimum $(2), $(3)% of sent)"; \
+	[ $$rx -ge $(2) ] && [ $$((rx * 100)) -ge $$((tx * $(3))) ]
 
 NET_SYSP := $(shell command -v nft)
 
@@ -142,14 +161,42 @@ test-wait_5:
 test-call_5:
 	docker exec $(CALL_A) asterisk -x \
 	"channel originate PJSIP/milliwatt@pbx-b extension s@test_call"
-	for i in $$(seq $(CALL_W8T)); do \
-	rx=$$(docker exec $(CALL_A) asterisk -x "dialplan show globals" \
-	| sed -n 's/.*TEST_RTCP=.*rxcount=\([0-9]*\).*/\1/p'); \
-	[ -n "$$rx" ] && break; sleep 1; done; \
-	echo "$(CALL_A) received $${rx:-0} RTP packets (minimum $(CALL_MIN))"; \
-	[ "$${rx:-0}" -ge $(CALL_MIN) ]
+	$(call tst_rtp,$(CALL_A),$(CALL_MIN),0)
 
-test-down_5:
+#
+# test (6) needs internet access and is not part of test-all
+#
+test-up_6: test-up-net sip/extensions_local.conf
+	#
+	#
+	#
+	# test (6) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_6: test-up_6 test-wait_6 test-call_6 test-down_6
+	#
+	#
+	# test (6) success ☺
+	#
+	#
+	#
+
+test-wait_6:
+	$(call tst_wait,$(CALL_A))
+
+#
+# pbx-a calls the echo service with a tone. The echoed packets must be
+# received and be about as many as those sent.
+#
+test-call_6:
+	docker exec $(CALL_A) asterisk -x \
+	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
+	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
+
+test-down_5 test-down_6:
 	docker rm -fv $(CALL_A) $(CALL_B) 2>/dev/null || true
 
 sip/extensions_local.conf: ../src/privatedial/config/extensions_local.conf sip/extensions_test.conf

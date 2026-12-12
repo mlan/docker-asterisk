@@ -36,10 +36,7 @@ PBX_ENV  ?= $(NET_ENV) $(EXP_ENV) $(CAP_ENV) $(LOC_ENV) \
 --name $(PBX_NAME) \
 --hostname $(PBX_FQDN) \
 -e SYSLOG_LEVEL=8
-PBXV_ENV ?= -v $(PBX_NAME):/srv
-
-TST_W8S  ?= 5
-TST_W8L  ?= 20
+TST_W8T  ?= 60
 
 NET_SYSP := $(shell command -v nft)
 
@@ -56,7 +53,7 @@ ps:
 	docker ps -a
 
 test-all: $(addprefix test_,1 2 3 4)
-	
+	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
 	
@@ -109,18 +106,21 @@ test-version_%:
 	docker exec -it $(PBX_NAME) asterisk -x "pjsip show version" | grep PJPROJECT
 
 test-autoban_%:
-	case $* in [2-3]) docker exec -it $(PBX_NAME) autoban;; esac
+	case $* in [2-4]) docker exec -it $(PBX_NAME) autoban;; esac
 
 test-logs_%:
 	docker container logs $(PBX_NAME) | grep 'docker-entrypoint.sh' || true
 
 test-wait_%:
-	case $* in [1-2]) sleep $(TST_W8S);; [3-9]) sleep $(TST_W8L);; esac
+	for i in $$(seq $(TST_W8T)); do \
+	docker exec $(PBX_NAME) asterisk -x "core waitfullybooted" 2>/dev/null \
+	| grep -q "fully booted" && exit 0; sleep 1; done; \
+	echo "$(PBX_NAME) not fully booted within $(TST_W8T)s"; exit 1
 
 test-up-net:
 	docker network create $(NET_NAME) 2>/dev/null || true
 
-test-down: test-down_0 test-down-net test-down-vol acme-destroy
+test-down: test-down_0 test-down-net
 
 test-down_%:
 	docker rm -fv $(PBX_NAME) 2>/dev/null || true
@@ -128,11 +128,7 @@ test-down_%:
 test-down-net:
 	docker network rm $(NET_NAME) 2>/dev/null || true
 
-test-down-vol:
-	docker volume rm $(PBX_NAME) 2>/dev/null || true
-
-
-$(addprefix test-,diff env htop imap logs pop3 sh sv):
+$(addprefix test-,diff env htop logs sh sv):
 	${MAKE} $(patsubst test-%,pbx-%,$@)
 
 $(addsuffix -sh,$(CNT_LIST)):
@@ -167,9 +163,3 @@ $(addsuffix -nsrule,$(CNT_LIST)):
 
 $(addsuffix -nsss,$(CNT_LIST)):
 	sudo nsenter -n -t $(call dkr_cnt_pid,$(patsubst %-nsss,$(TST_NAME)-%,$@)) ss -utnlp
-
-acme-destroy: ssl-destroy
-	rm -f acme/*
-
-acme/acme.json: $(SRV_CERT)
-	bin/gen-acme-json.sh $(AD_USR_CN)@$(AD_DOM) $(SRV_FQDN) $(SRV_KEY) $(SRV_CERT) > $@

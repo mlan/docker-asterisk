@@ -1,3 +1,12 @@
+# 1.1.15
+
+- [test](test/Makefile) Now polls `core waitfullybooted` (timeout `TST_W8T`) instead of fixed sleeps.
+- [test](test/Makefile) Now runs `autoban` also in test 4 (xtra).
+- [test](test/Makefile) Target `test-all` now ends with `test-down`, removing the test network.
+- [test](test/Makefile) Removed unused acme, imap/pop3, volume and `PBXV_ENV` leftovers.
+- [test](test) Removed unused `ssl.mk` and the `ssl` and `acme` directories.
+- [build](Makefile) Removed nonexistent target `test-up` from `TST_TGTE`.
+
 # 1.1.14
 
 - [build](Makefile) Now uses alpine:3.25 (asterisk:22.11.0).

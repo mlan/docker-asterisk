@@ -19,7 +19,7 @@ BLD_KIT  ?= DOCKER_BUILDKIT=1
 TST_REPO ?= $(BLD_REPO)
 TST_VER  ?= $(BLD_VER)
 TST_ENV  ?= -C test
-TST_TGTE ?= $(addprefix test-,all diff down env htop logs sh sv up)
+TST_TGTE ?= $(addprefix test-,all diff down env htop logs sh sv)
 TST_INDX ?= 1 2 3 4
 TST_TGTI ?= $(addprefix test_,$(TST_INDX)) $(addprefix test-up_,$(TST_INDX))
 

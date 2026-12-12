@@ -2,7 +2,7 @@
 #
 # 20-cronjob-voipbl
 #
-# DO NOT USE: blacklist is too long and asterisk chokes
+# DO NOT USE: blacklist is too long and Asterisk chokes
 #
 # If DOCKER_ACL_CONF contains #include $DOCKER_VOIPBL_CONF create a
 # VOIPBL cronjob
@@ -26,7 +26,7 @@ fi
 
 #
 # If DOCKER_ACL_CONF contains #include $DOCKER_VOIPBL_CONF then
-# create the DOCKER_VOIPBL_CRON cronjob which downloads the voip black list
+# create the DOCKER_VOIPBL_CRON cronjob which downloads the VoIP blacklist
 # into DOCKER_VOIPBL_FILE
 # If DOCKER_VOIPBL_FILE does not exist run cronjob now
 #

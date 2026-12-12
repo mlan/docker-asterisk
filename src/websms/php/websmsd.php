@@ -3,7 +3,7 @@
  websmsd.php
 
  This PHP script listens to http requests, representing incoming SMS,
- from your ITSP and generate call files which will be picked up by asterisk.
+ from your ITSP and generates call files which will be picked up by Asterisk.
 
  Usage
  Run with the PHP built-in web server:
@@ -15,7 +15,7 @@
  Read the post header data
  Generate call file name.
  Create new call file in the staging directory.
- Move the call file to the outgoing directory, so that Asterisk pick it up.
+ Move the call file to the outgoing directory, so that Asterisk picks it up.
  Respond with a status message.
 */
 

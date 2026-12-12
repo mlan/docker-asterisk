@@ -182,8 +182,8 @@ class Websms {
 	}
 	/*--------------------------------------------------------------------------
 	Respond to echo requests.
-	The API of some ITSP, eg Zadarma, test the web server by sending an echo
-	request. Let's respond and exit if we detect a echo request.
+	The APIs of some ITSPs, eg Zadarma, test the web server by sending an echo
+	request. Let's respond and exit if we detect an echo request.
 	*/
 	private function if_echo_exit() {
 		if (!empty($this->config('websmsd','key_echo'))
@@ -227,7 +227,7 @@ class Websms {
 	}
 	/*--------------------------------------------------------------------------
 	Initially assume 'REMOTE_ADDR' is the original IP of the HTTP client. But if
-	it is a 'prox_addr' then trust that 'prox_header' hold the real IP of the
+	it is a 'prox_addr' then trust that 'prox_header' holds the real IP of the
 	client instead.
 	@return string $remt_addr
 	*/
@@ -370,11 +370,11 @@ class Websms {
 		}
 	}
 	/*--------------------------------------------------------------------------
-	Sanitize body, since some API only accept Unicode up to xFFFF BMP (UCS-2).
+	Sanitize body, since some APIs only accept Unicode up to xFFFF BMP (UCS-2).
 	ucs-2:
 		Replace characters in SMP with the replacement character U+FFFD, when needed.
 	key=val:
-		If There is SMP characters add the provided key:val
+		If there are SMP characters, add the provided key:val
 	otherwise:
 		Do nothing.
 	@param array $query_data
@@ -413,7 +413,7 @@ class Websms {
 	}
 	/*--------------------------------------------------------------------------
 	Generates a URL-encoded query string from the $query_data array provided,
-	and pass it on to curl.
+	and passes it on to curl.
 	@param  array  $query_data
 	@return string $query_string
 	*/
@@ -496,8 +496,8 @@ class Websms {
 	}
 	/*--------------------------------------------------------------------------
 	Check response and set exit code accordingly.
-	the response check is controlled by the variable resp_check. It can be:
-	= null\""; No check, we will always exit with status true
+	The response check is controlled by the variable resp_check. It can be:
+	= null; No check, we will always exit with status true
 	= "key=value" If value of key in response is equal to value exit true otherwise false
 	= "/pattern/"; If pattern matches response exit with status true otherwise false
 	{
@@ -507,7 +507,7 @@ class Websms {
 		"currency":"USD"
 	}
 	@param  array $resp_data
-	@return Boolean true if resp_check matches, otherwize false
+	@return Boolean true if resp_check matches, otherwise false
 	*/
 	private function resp_check($resp_data) {
 		$resp_check = $this->config('websms','resp_check');

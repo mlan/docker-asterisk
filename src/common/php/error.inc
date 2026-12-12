@@ -1,8 +1,8 @@
 <?php
 /**
 * Define error handler,
-* and activating it.
-* An error is triggerd by calling:
+* and activate it.
+* An error is triggered by calling:
 * trigger_error(message, type)
 * type is one of E_USER_ERROR, E_USER_WARNING, E_USER_NOTICE (the default).
 */

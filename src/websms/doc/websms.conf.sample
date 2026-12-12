@@ -1,9 +1,9 @@
 ;
 ; websms.conf.sample
 ;
-; This file hold user customization of the websms originate and termination.
-; This is a php ini file. Luckily its syntax is similar to other asterisk conf files.
-; "yes" and "no" have to be within quotation marks otherwise they will be 
+; This file holds user customization of the WebSMS origination and termination.
+; This is a PHP ini file. Luckily its syntax is similar to other Asterisk conf files.
+; "yes" and "no" have to be within quotation marks, otherwise they will be
 ; interpreted as Boolean.
 ;
 
@@ -17,7 +17,7 @@
 ;key_to          = To      ;http POST key name holding sms destination phone number
 ;key_user        = ""      ;http POST key name holding the username/key when using auth_method=plain
 ;resp_check      = ""      ;http POST key=value to check, eg "status=success"
-;url_host        = http://localhost  ;scheme and host, eg https://api.expmple.com
+;url_host        = http://localhost  ;scheme and host, eg https://api.example.com
 ;url_path        = /       ;complete url will be <url_host><url_path>
 ;val_numform     = ""      ;eg E164; omit leading + and 0 in phone numbers, or E123
 ;val_static      = ""      ;comma separated key=value pairs to add
@@ -25,11 +25,11 @@
 
 ;[websmsd]
 ;key_body        = Body    ;http POST key name holding the sms message
-;key_echo        = ""      ;some ITSP test that the client respond by echoing it value, eg "zd_echo"
+;key_echo        = ""      ;some ITSPs test that the client responds by echoing its value, eg "zd_echo"
 ;key_from        = From    ;http POST key name holding sms origination phone number
 ;key_to          = To      ;http POST key name holding sms destination phone number
 ;prox_addr       = 172.16.0.0/12,192.168.0.0/16 ;Trust "prox_header" from these IPs, eg 10.0.0.0/8
-;prox_header     = HTTP_X_FORWARDED_FOR ;Behind a proxy this header hold the real client IP
+;prox_header     = HTTP_X_FORWARDED_FOR ;Behind a proxy this header holds the real client IP
 ;remt_addr       = ""      ;if defined, only listed addrs are accepted, eg 185.45.152.42,3.104.90.0/24,3.1.77.0/24
 ;resp_ack        = ""      ;report success, eg, "<Response></Response>"
 ;url_path        = ""      ;if defined, only listed URIs are accepted, eg /,/trunk1. URIs must start with "/".

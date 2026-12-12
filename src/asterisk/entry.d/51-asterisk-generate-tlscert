@@ -7,8 +7,8 @@
 #
 
 #
-# Generate self signed certificate if  but no certificates
-# are given.
+# Generate a self-signed certificate if no certificate and key
+# are given and openssl is installed.
 #
 if ([ ! -s $DOCKER_APPL_SSL_CERT ] || [ ! -s $DOCKER_APPL_SSL_KEY ]) && \
 	dc_is_installed openssl; then

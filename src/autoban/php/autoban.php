@@ -6,7 +6,7 @@
 $HELP_MESSAGE = <<<HELP_MESSAGE
 
   DESCRIPTION
-    Shows an overview of the NFT state, which autoban uses to track IP adresses.
+    Shows an overview of the NFT state, which autoban uses to track IP addresses.
     Addresses can also be added or deleted.
 
   USAGE
@@ -112,7 +112,7 @@ function ls($args) {
 }
 
 /*--------------------------------------------------------------------------
-Separates argument in to $dargs and $sargs using the separator
+Separates arguments into $dargs and $sargs using the separator
 @param  array of strings $args eg ["blacklist", "=", "77.247.110.24", "jail"]
 @param  array of strings $dargs eg ["blacklist"]
 @param  array of strings $sargs eg ["77.247.110.24", "jail"]

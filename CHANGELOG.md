@@ -11,6 +11,7 @@
 - [test](test/Makefile) Added test (7), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
 - [build](.github/workflows/testimage.yml) Now also runs test (7), with `continue-on-error`.
 - [test](test/Makefile) Tests (5) to (7) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
+- [repo](README.md) Proofread documentation and code comments.
 
 # 1.1.14
 
@@ -71,7 +72,7 @@
 # 1.1.6
 
 - [build](Makefile) Now use alpine:3.18 (asterisk:18.15.1).
-- [build](Dockerfile) Removed unavaiable package.
+- [build](Dockerfile) Removed unavailable package.
 
 # 1.1.5
 
@@ -82,7 +83,7 @@
 # 1.1.4
 
 - [privatedial](src/privatedial) Allow all TLS protocols in the `minivm-send` bash script.
-- [test](test/Makefile) Now also test the PHP is setup correctly.
+- [test](test/Makefile) Now also test that PHP is set up correctly.
 
 # 1.1.3
 
@@ -256,7 +257,7 @@
 - [asterisk](src/asterisk) Generate self-signed TLS certificate.
 - [asterisk](src/asterisk) Improved structure of `pjsip_wizard.conf`.
 - [asterisk](src/asterisk) Don't answer when device is UNAVAILABLE in `[dp_answer]`
-- [docker](src/docker) The [docker-service.sh](src/docker/bin/docker-service.sh) script now have options:  down, force, log, name, source, quiet.
+- [docker](src/docker) The [docker-service.sh](src/docker/bin/docker-service.sh) script now has options: down, force, log, name, source, quiet.
 - [websms](src/websms) Added `val_numform` parameter. Set to `E164` to strip phone numbers from leading +.
 
 # 0.2.1
@@ -277,7 +278,7 @@
 - [docker](Dockerfile) alpine 3.10.3 released so now build using alpine:3.10
 - [docker](Dockerfile) Added Health check
 - [docker](src/docker) Introduce a `SIGTERM` trap in `docker-entrypoint.sh` allowing graceful container termination with `exit.d` script execution
-- [docker](src/docker) [docker-service.sh](src/docker/bin/docker-service.sh) now also take switches -n and -l.
+- [docker](src/docker) [docker-service.sh](src/docker/bin/docker-service.sh) now also takes switches -n and -l.
 - [docker](src/docker) We now create directory structure when an empty volume is mounted at /srv.
 - [asterisk](src/asterisk) Based on live testing updated templates in pjsip_wizard.conf
 - [asterisk](src/asterisk) Now use extensions-local.conf to keep all local configurations
@@ -286,13 +287,13 @@
 - [websms](src/websms) New verify POST request in websms.class.inc
 - [websms](src/websms) New check source IP address in websms.class.inc
 - [autoban](src/autoban) New service Autoban, which listens to security AMI events and dynamically configures nftables to block abusing IPs.
-- [autoban](src/autoban) autoban.class.inc (formerly nft.class.inc) is now state less
+- [autoban](src/autoban) autoban.class.inc (formerly nft.class.inc) is now stateless
 - [autoban](src/autoban) Restricting Autoban's AMI access to a minimum
 - [autoban](src/autoban) Autoban now has `repeatmult` punishing repeat offenders progressively more severely
-- [autoban](src/autoban) Autoban now use nftables timeouts
+- [autoban](src/autoban) Autoban now uses nftables timeouts
 - [autoban](src/autoban) Added `entry.d`  and  `exit.d` scripts so that the `nft` state is loaded/saved at container startup/shutdown.
 
 # 0.1.0
 
 - [docker](Dockerfile) Using alpine:3.9 since for alpine:3.10 there are dependency errors reported when asterisk starts.
-- [privatedial](src/privatedial) minivm-send bash script simplify minivm configuration.
+- [privatedial](src/privatedial) minivm-send bash script simplifies minivm configuration.

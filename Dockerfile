@@ -130,7 +130,7 @@ HEALTHCHECK CMD sv status ${SVDIR}/*
 #
 # target: full
 #
-# Add sounds and configure ALSA pluging to PulseAudio
+# Add sounds and configure ALSA plugin to PulseAudio
 #
 #
 
@@ -153,7 +153,7 @@ RUN	apk --no-cache --update add \
 
 #
 #
-# target: extra
+# target: xtra
 #
 # all asterisk packages
 #

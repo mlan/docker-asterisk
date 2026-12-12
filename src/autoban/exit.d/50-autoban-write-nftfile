@@ -27,7 +27,7 @@ fi
 
 #
 # Save current nftables state to file. Omit any "expires time-string" by using
-# the option --stateless, since nftables refuse to load files with them.
+# the option --stateless, since nftables refuses to load files with them.
 #
 
 nft_file=$DOCKER_NFT_DIR/$DOCKER_NFT_FILE

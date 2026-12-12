@@ -52,7 +52,7 @@ esac
 
 #
 # Send email
-# Asterisk pass the message via stdin to this script and
+# Asterisk passes the message via stdin to this script and
 # that stream is inherited here
 #
 sendmail_output=$(sendmail "${sendmail_args[@]}" 2>&1)

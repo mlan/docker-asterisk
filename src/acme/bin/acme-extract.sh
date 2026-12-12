@@ -52,7 +52,7 @@ usage() { echo "$(basename $0) <path to acme> <destination cert directory>" ;}
 
 test_args() {
 	# when called by inotifyd the first argument is the single character
-	# event descriptor, lets drop it
+	# event descriptor, let's drop it
 	dc_log 7 "Called with args $@"
 	[ $# -ge 0 ] && [ ${#1} -eq 1 ] && shift
 	readonly acmefile="${1-$ACME_FILE}"
@@ -124,7 +124,7 @@ save_letsencryptkey() {
 	if [ -e $keyfile ]; then
 		dc_log 7 "PrivateKey is valid and saved in $keyfile"
 	else
-		dc_log 4 "PrivateKey appers NOT to be valid"
+		dc_log 4 "PrivateKey appears NOT to be valid"
 		exit 2
 	fi
 }
@@ -169,7 +169,7 @@ save_certs() {
 }
 
 #
-# Run command in ACME_POSTHOOK if it contain a valid command and runsvdir is running.
+# Run command in ACME_POSTHOOK if it contains a valid command and runsvdir is running.
 #
 run_posthook() {
 	if (pidof runsvdir >/dev/null && [ -n "$ACME_POSTHOOK" ] && command -v $ACME_POSTHOOK >/dev/null); then

@@ -1,6 +1,6 @@
 <?php
 /*------------------------------------------------------------------------------
- The Nft class provides functions edit and save the state of nftables.
+ The Nft class provides functions to edit and save the state of nftables.
 */
 class Nft {
 	private const NFT_SYNTAX = [
@@ -61,7 +61,7 @@ class Nft {
 	/*--------------------------------------------------------------------------
 	Get array of all addr in set $set.
 	@param  string $set eg "jail"
-	@return array  [string addr => string time, ...] or [] is set is empty
+	@return array  [string addr => string time, ...] or [] if set is empty
 	*/
 	public function list($set) {
 		$return = $this->list_addr($set);
@@ -142,8 +142,8 @@ class Nft {
 	NFT returns elements = { 23.94.144.50 timeout 40m, ...}
 	We stuff this into $this->timeout[$set] = [string addr => string time, ...].
 
-	@param  array  $return strings return from calling NFT
-	@return array  [string addr => string time, ...] or [] is set is empty
+	@param  array  $return strings returned from calling NFT
+	@return array  [string addr => string time, ...] or [] if set is empty
 	*/
 	public function array_elem($return) {
 		if ($return === false) return [];
@@ -278,7 +278,7 @@ class Nft {
 		trigger_error($message, $level);
 	}
 	/*--------------------------------------------------------------------------
-	print table with headers: addr watch jail parole blacklist whitelist
+	Print table with headers: addr watch jail parole blacklist whitelist
 	@return void
 	*/
 	public function show() {

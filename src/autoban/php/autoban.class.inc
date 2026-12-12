@@ -5,15 +5,15 @@
  The state information is represented by timeouts in NFT, so that it can be
  recovered after a system reboot.
 
- The NFT set 'watch' hold a watch list of IPs. The watch count is represented by
- the number of seconds beyond 'watchtime' in the timeout
+ The NFT set 'watch' holds a watch list of IPs. The watch count is represented by
+ the number of seconds beyond 'watchtime' in the timeout.
 
- The NFT set 'jail' hold IPs that whose packets will be dropped by NFT. When
- the timeout completes the IP is released.
+ The NFT set 'jail' holds IPs whose packets will be dropped by NFT. When
+ the timeout completes, the IP is released.
 
- The NFT set 'parole' hold a list of IPs which was recently released. If watched
- during the parole time the IP is immediately jailed again and now 'repeatmult'
- longer.
+ The NFT set 'parole' holds a list of IPs which were recently released. If
+ watched during the parole time, the IP is immediately jailed again, now
+ 'repeatmult' times longer.
 */
 require_once 'nft.class.inc';
 
@@ -49,12 +49,12 @@ class Autoban extends Nft {
 		}
 	}
 	/*--------------------------------------------------------------------------
-	Start to count how many time we watch an IP address $ip by adding it to the
+	Start to count how many times we watch an IP address $ip by adding it to the
 	'watch' NFT set and use the number of seconds of its timeout > 'watchtime'
-	as a counter. If count is > 'maxcount' add $ip to 'jail' and 'parole' NFT 
-	sets with timeouts 'jailtime' and jailtime'+'watchtime'. If $ip is watched
-	during its parole immediately add it again to the 'jail' and 'parole' NFT sets 
-	with timeouts 'repeatmult' longer than previously.
+	as a counter. If count is > 'maxcount', add $ip to 'jail' and 'parole' NFT
+	sets with timeouts 'jailtime' and 'jailtime'+'watchtime'. If $ip is watched
+	during its parole, immediately add it again to the 'jail' and 'parole' NFT sets
+	with timeouts 'repeatmult' times longer than previously.
 
 	@param  string  $ip  eg "23.94.144.50"
 	@return boolean success
@@ -196,7 +196,7 @@ class Autoban extends Nft {
 		return $this->sec2str($sec);
 	}
 	/*--------------------------------------------------------------------------
-	Convert config times in sting format to seconds eg "20m" to 1200
+	Convert config times in string format to seconds, eg "20m" to 1200
 	@param  string  $param eg, "watchtime"
 	@return integer $seconds
 	*/

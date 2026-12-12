@@ -44,9 +44,9 @@ $ami->addEventHandler('InvalidPassword',         'eventAbuse');
 /*------------------------------------------------------------------------------
  Start code execution.
  Wait 1s allowing Asterisk time to setup the Asterisk Management Interface (AMI).
- If autoban is activated try to connect to the AMI. If successful, start
+ If autoban is activated, try to connect to the AMI. If successful, start
  listening for events indefinitely. If connection fails, retry to connect.
- If autoban is deactivated stay in an infinite loop instead of exiting.
+ If autoban is deactivated, stay in an infinite loop instead of exiting.
  Otherwise the system supervisor will relentlessly just try to restart us.
 */
 $wait_init  = 2;

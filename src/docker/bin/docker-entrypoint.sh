@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 # set -x
 #
-# This script need to run as PID 1 allowing it to receive signals from docker
+# This script needs to run as PID 1 allowing it to receive signals from docker
 #
-# Usage: add the folowing lines in Dockerfile
+# Usage: add the following lines in Dockerfile
 # ENTRYPOINT ["docker-entrypoint.sh"]
 # CMD runsvdir -P ${SVDIR}
 #
@@ -38,7 +38,7 @@ run_parts() {
 
 #
 # If the service is running, send it the TERM signal, and the CONT signal.
-# If both files ./run and ./finish exits, execute ./finish.
+# If both files ./run and ./finish exist, execute ./finish.
 # After it stops, do not restart the service.
 #
 sv_down() { sv down ${SVDIR}/* ;}

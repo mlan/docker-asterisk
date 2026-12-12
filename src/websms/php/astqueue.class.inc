@@ -206,8 +206,8 @@ class Astqueue {
 	}
 	/*--------------------------------------------------------------------------
 	Create new call file in the staging directory.
-	Using staging directory to avoid Asterisk reading an unfinished file.
-	Move the call file to the outgoing directory, so that Asterisk pick it up.
+	Using a staging directory avoids Asterisk reading an unfinished file.
+	Move the call file to the outgoing directory, so that Asterisk picks it up.
 	@param string $basename
 	@param string $lines file contents
 	@return boolean true if successful otherwise false
@@ -235,7 +235,7 @@ class Astqueue {
 			trigger_error("unable create directory ($dir)", E_USER_WARNING);
 	}
 	/*--------------------------------------------------------------------------
-	NOT WORKING DUE TO PHP NOT HAVING ROOT ASSESS
+	NOT WORKING DUE TO PHP NOT HAVING ROOT ACCESS
 	*/
 	private function chmod() {
 		$outgoingfile = $this->config['astqueue']['outgoingdir'].'/'.$this->name;

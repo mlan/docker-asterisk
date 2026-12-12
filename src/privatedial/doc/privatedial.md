@@ -2,17 +2,17 @@
 
 PrivateDial is a suite of [Asterisk configuration files](https://wiki.asterisk.org/wiki/display/AST/Asterisk+Configuration+Files). This configuration is tailored to residential use cases, supporting the capabilities of mobile smart phones, that is, voice, video, instant messaging or SMS, and voice mail delivered by email.
 
-It uses the [PJSIP](https://www.pjsip.org/) [channel driver](https://wiki.asterisk.org/wiki/display/AST/Configuring+res_pjsip) and therefore natively support simultaneous connection of several soft-phones to each user account/endpoint.
+It uses the [PJSIP](https://www.pjsip.org/) [channel driver](https://wiki.asterisk.org/wiki/display/AST/Configuring+res_pjsip) and therefore natively supports simultaneous connection of several soft-phones to each user account/endpoint.
 
-The underlying design idea is to separate the dial plan functionality from the user data. To achieve this all user specific data has been pushed out from the main `extensions.conf` file.
+The underlying design idea is to separate the dial plan functionality from the user data. To achieve this, all user-specific data has been pushed out from the main `extensions.conf` file.
 
 ## Features
 
-Feature list follows below
+The feature list follows below.
 
 - Calls and SMS between local endpoints.
 - ITSP originating (incoming) SIP voice calls.
-- ITSP termination (outgoing) SIP voice call.
+- ITSP termination (outgoing) SIP voice calls.
 - WebSMS; SMS to and from ITSP.
 - [MiniVoiceMail](https://wiki.asterisk.org/wiki/display/AST/Asterisk+16+Application_MinivmRecord)
 
@@ -29,21 +29,21 @@ The configuration files making up PrivateDial are tabulated below.
 | --------------------- | ------------------------------------------------------------ |
 | extensions.conf       | The dial plan, defining the data flow of calls and messages  |
 | extensions_local.conf | Use case specific global variables used in extensions.conf   |
-| minivm.conf           | Define mail sever URL and authentication credentials which voice mail email notifications will be sent |
+| minivm.conf           | Defines the mail server URL and authentication credentials used to send voice mail email notifications |
 | pjsip.conf            | Use case specific global variables used by the PJSIP driver  |
 | pjsip_transport.conf  | Defines SIP transport, protocol, port, host URL              |
-| pjsip_wizard.conf     | Defines templates for sip trunk and soft-phone endpoints     |
-| pjsip_endpoint.conf   | Defines sip trunk and soft-phone endpoints                   |
+| pjsip_wizard.conf     | Defines templates for SIP trunk and soft-phone endpoints     |
+| pjsip_endpoint.conf   | Defines SIP trunk and soft-phone endpoints                   |
 
-When configuring the asterisk sever the following files often needs to be updated: `pjsip_transport.conf` and `minivm.conf`. The remaining task is, once the server has been configured, to add and maintain sip trunk and soft-phone endpoints, which is kept in `pjsip_endpoint.conf`.
+When configuring the Asterisk server, the following files often need to be updated: `pjsip_transport.conf` and `minivm.conf`. The remaining task is, once the server has been configured, to add and maintain SIP trunk and soft-phone endpoints, which are kept in `pjsip_endpoint.conf`.
 
 ## Usage
 
 ### SIP Trunk
 
-PJSIP endpoints are defined using the [PJSIP Wizard](https://wiki.asterisk.org/wiki/display/AST/PJSIP+Configuration+Wizard) in the configuration file `pjsip_endpoint.conf`. For convenience the template, `w_trunk` has been defined in `pjsip_wizard.conf`.
+PJSIP endpoints are defined using the [PJSIP Wizard](https://wiki.asterisk.org/wiki/display/AST/PJSIP+Configuration+Wizard) in the configuration file `pjsip_endpoint.conf`. For convenience the template `w_trunk` has been defined in `pjsip_wizard.conf`.
 
-Add an endpoint entry in `pjsip_endpoint.conf` based on the setup instructions provided by your trunk provider. This entry also hold your authentication credentials.
+Add an endpoint entry in `pjsip_endpoint.conf` based on the setup instructions provided by your trunk provider. This entry also holds your authentication credentials.
 
 `pjsip_endpoint.conf`
 
@@ -56,11 +56,11 @@ outbound_auth/username = username
 outbound_auth/password = password
 ```
 
-With some ITSP SIP servers you need to explicitly state which transport to use. In such case add the folowing to the section above; `transport = udp`, for UDP.
+With some ITSP SIP servers you need to explicitly state which transport to use. In such a case add the following to the section above: `transport = udp`, for UDP.
 
 ### SIP Users
 
-PJSIP endpoints are defined using the [PJSIP Wizard](https://wiki.asterisk.org/wiki/display/AST/PJSIP+Configuration+Wizard) in the configuration file `pjsip_endpoint.conf`. For convenience the template, `w_term_io` and `w_term_i` has been defined in `pjsip_wizard.conf`.
+PJSIP endpoints are defined using the [PJSIP Wizard](https://wiki.asterisk.org/wiki/display/AST/PJSIP+Configuration+Wizard) in the configuration file `pjsip_endpoint.conf`. For convenience the templates `w_term_io` and `w_term_i` have been defined in `pjsip_wizard.conf`.
 
 Add an endpoint entry in `pjsip_endpoint.conf` for each user. Each user can simultaneously connect with several soft-phones, using the same account.
 
@@ -79,11 +79,11 @@ inbound_auth/username = john.doe
 inbound_auth/password = password
 ```
 
-You also need to configure WebSMS for SMS to work, see separate documentation.
+You also need to configure WebSMS for SMS to work; see its separate documentation.
 
 ### Outgoing SMTP email server
 
-PrivateDial use [MiniVoiceMail](https://wiki.asterisk.org/wiki/display/AST/Asterisk+16+Application_MinivmRecord) to deliver voice mail messages via email with attached sound files. For this to work a separate SMTP email server need to have been set up. This can for example be achieved by using the image [mlan/postfix](https://hub.docker.com/repository/docker/mlan/postfix). With a functional email server, configure MiniVM to connect to it by providing its URL and authentication credentials in `minivm.conf`
+PrivateDial uses [MiniVoiceMail](https://wiki.asterisk.org/wiki/display/AST/Asterisk+16+Application_MinivmRecord) to deliver voice mail messages via email with attached sound files. For this to work, a separate SMTP email server needs to have been set up. This can for example be achieved by using the image [mlan/postfix](https://hub.docker.com/repository/docker/mlan/postfix). With a functional email server, configure MiniVM to connect to it by providing its URL and authentication credentials in `minivm.conf`
 
 `minivm.conf`
 
@@ -94,11 +94,11 @@ mailcmd = minivm-send -H mx.example.com:587 -P starttls -u username -p password 
 
 ### SIP Networking
 
-Here we describe 3 aspects of SIP networking that often needs to be addressed. Communication with devices on local networks, Intrusion prevention using non-standard ports. Privacy using encryption.
+Here we describe 3 aspects of SIP networking that often need to be addressed: communication with devices on local networks, intrusion prevention using non-standard ports, and privacy using encryption.
 
 #### Network Address Translation (NAT)
 
-When communicating with devices on local networks a more elaborate mechanism using (NAT) needs to be configured allowing server and client locate each other. Assuming that the SIP server has the following external URL; `sip.example.com`, make sure to update `pjsip_transport.conf` so it includes the snippet below.
+When communicating with devices on local networks, a more elaborate mechanism using NAT needs to be configured, allowing server and client to locate each other. Assuming that the SIP server has the external URL `sip.example.com`, make sure to update `pjsip_transport.conf` so it includes the snippet below.
 
 `pjsip_transport.conf`
 
@@ -113,10 +113,10 @@ external_media_address = sip.example.com
 
 #### Custom SIP ports
 
-When using non-standard ports the amount of attacks drop significantly, so it might be considered whenever practical. When changing port numbers they need to be updated both for docker and asterisk. To exemplify, assume we want to use 5560 for UDP and TCP and 5561 for TLS, in which case we update the configuration in two places:
+When using non-standard ports, the number of attacks drops significantly, so it might be considered whenever practical. When changing port numbers, they need to be updated both for docker and Asterisk. To exemplify, assume we want to use 5560 for UDP and TCP and 5561 for TLS, in which case we update the configuration in two places:
 
-- docker/docker-compose, eg, `docker run -p "5560-5561:5560-5561" -p"5560:5560/udp" ...`
-- asterisk transport in `pjsip_transport.conf`
+- docker/docker compose, e.g., `docker run -p "5560-5561:5560-5561" -p "5560:5560/udp" ...`
+- Asterisk transport in `pjsip_transport.conf`
 
 `pjsip_transport.conf`
 
@@ -132,7 +132,7 @@ bind = 0.0.0.0:5561
 
 #### TLS Certificate and key
 
-To enable encryption of both the session and data packages (TLS and SDES SRTP) a [TLS/SSL server certificate](https://en.wikipedia.org/wiki/Public_key_certificate) and key are needed. If the certificate and key do not exist when the container starts a [self-signed certificate](https://en.wikipedia.org/wiki/Self-signed_certificate) and private key are automatically generated. The default file names for these are defined below. Should the certificate and key be available be other means they can be copied to the container using this names. If other file names are referred also update their names in `pjsip_transport.conf`.
+To enable encryption of both the session and data packets (TLS and SDES SRTP), a [TLS/SSL server certificate](https://en.wikipedia.org/wiki/Public_key_certificate) and key are needed. If the certificate and key do not exist when the container starts, a [self-signed certificate](https://en.wikipedia.org/wiki/Self-signed_certificate) and private key are automatically generated. The default file names for these are defined below. Should the certificate and key be available by other means, they can be copied to the container using these names. If other file names are used, also update their names in `pjsip_transport.conf`.
 
 `pjsip_transport.conf`
 
@@ -142,17 +142,17 @@ cert_file = /etc/ssl/asterisk/cert.pem
 priv_key_file = /etc/ssl/asterisk/priv_key.pem
 ```
 
-There is also a mechanism to use ACME lets encrypt certificates, which also use these file names.
+There is also a mechanism to use ACME Let's Encrypt certificates, which also uses these file names.
 
 ## Implementation
 
 ### Dialplan
 
-The PrivateDial has its dialplan contexts organized in 3 levels. The entry, action and subroutine contexts. A SIP event will trigger the execution of the PrivateDial dial plan staring on one of the entry contexts. The entry contexts include some of the action contexts, and the action contexts call the subroutines.
+PrivateDial has its dialplan contexts organized in 3 levels: the entry, action and subroutine contexts. A SIP event will trigger the execution of the PrivateDial dial plan starting in one of the entry contexts. The entry contexts include some of the action contexts, and the action contexts call the subroutines.
 
 #### Entry context
 
-The entry contexts are used to grant more access to users calling or texting as compared to external trunk calls or texts. All entry context start with including the `dp_lookup` context so that extension hints are always available.
+The entry contexts are used to grant more access to users calling or texting as compared to external trunk calls or texts. All entry contexts start by including the `dp_lookup` context so that extension hints are always available.
 
 ```ini
 [dp_entry_call_inout](+)
@@ -179,7 +179,7 @@ include => dp_answer
 
 #### Action context
 
-The action contexts calls the subroutines. Most subroutines use the `${HINT}` channel variable to identify the endpoint so `${EXTEN}` is set to the special `s`. Each subroutine is called in its turn and the call is not hung up until all subroutine calls has been made.
+The action contexts call the subroutines. Most subroutines use the `${HINT}` channel variable to identify the endpoint, so `${EXTEN}` is set to the special `s`. Each subroutine is called in its turn and the call is not hung up until all subroutine calls have been made.
 
 ```ini
 [dp_lookup]
@@ -229,14 +229,14 @@ exten => _[+0-9].,1,Goto(dev-${DEVICE_STATE(${HINT})})
 
 #### Subroutine context
 
-The file `extension.conf` include some in line documentation of the subroutines.
+The file `extensions.conf` includes some inline documentation of the subroutines.
 
-Subroutines does not hang up but instead returns the data flow to the calling context. (CHECK with sub_voicemail).
+Subroutines do not hang up but instead return the data flow to the calling context. (CHECK with sub_voicemail).
 
-Most subroutines use the `${HINT}` channel variable to identify the endpoint so `${EXTEN}` is set to the special `s`.
+Most subroutines use the `${HINT}` channel variable to identify the endpoint, so `${EXTEN}` is set to the special `s`.
 
-When calling and texting endpoints an attempts are made to contact all contacts of the endpoints, such that for inbound calls all registered contacts (smart-pones) will ring and also receive inbound SMS.
+When calling and texting endpoints, attempts are made to contact all contacts of the endpoints, such that for inbound calls all registered contacts (smartphones) will ring and also receive inbound SMS.
 
 ### Presence
 
-Asterisk support [presence state](https://wiki.asterisk.org/wiki/display/AST/Presence+State) an indicator that conveys the state of an endpoint to other endpoints. But, unfortunately, presence is only supported for Sangama/Digium phones, not for softphones. Consequentely, no attmpt has been made to support presence state in PrivateDial.
+Asterisk supports [presence state](https://wiki.asterisk.org/wiki/display/AST/Presence+State), an indicator that conveys the state of an endpoint to other endpoints. But, unfortunately, presence is only supported for Sangoma/Digium phones, not for softphones. Consequently, no attempt has been made to support presence state in PrivateDial.

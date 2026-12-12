@@ -12,7 +12,7 @@ DOCKER_LOGUSAGE=${DOCKER_LOGUSAGE-usage}
 # Write messages to console if interactive or syslog if not.
 # Usage: inform priority message
 # The priority may be specified numerically or as a facility.level pair.
-# Example user.notice, or 1.6 level is one of:
+# Example: user.notice, or 1.6. Level is one of:
 # 0|emerg|1|alert|2|crit|3|err|4|warning|5|notice|6|info|7|debug
 #
 dc_log() {

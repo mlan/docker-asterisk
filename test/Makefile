@@ -38,18 +38,18 @@ PBX_ENV  ?= $(NET_ENV) $(EXP_ENV) $(CAP_ENV) $(LOC_ENV) \
 -e SYSLOG_LEVEL=8
 TST_W8T  ?= 60
 
-CALL_TGT ?= mini
+CALL_TGT ?= full
 CALL_A   ?= $(TST_NAME)-pbx-a
 CALL_B   ?= $(TST_NAME)-pbx-b
 CALL_MIN ?= 50
 CALL_W8T ?= 15
-ECHO_TGT ?= mini
+ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
 ECHO_PCT ?= 50
 CALL_SEED = /usr/share/asterisk/config
 CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf
-CALL_ENV ?= $(NET_ENV) \
+CALL_ENV ?= $(NET_ENV) $(CAP_ENV) \
 $(foreach f,$(CALL_CONF),-v $(CURDIR)/sip/$(f):$(CALL_SEED)/$(f):ro)
 
 #

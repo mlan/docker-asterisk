@@ -6,6 +6,7 @@
 - [test](test/Makefile) Removed unused acme, imap/pop3, volume and `PBXV_ENV` leftovers.
 - [test](test) Removed unused `ssl.mk` and the `ssl` and `acme` directories.
 - [build](Makefile) Removed nonexistent target `test-up` from `TST_TGTE`.
+- [test](test/Makefile) Added test (5), a SIP call with audio between two instances, verifying that RTP packets are received.
 
 # 1.1.14
 

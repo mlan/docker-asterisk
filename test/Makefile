@@ -38,6 +38,24 @@ PBX_ENV  ?= $(NET_ENV) $(EXP_ENV) $(CAP_ENV) $(LOC_ENV) \
 -e SYSLOG_LEVEL=8
 TST_W8T  ?= 60
 
+CALL_TGT ?= mini
+CALL_A   ?= $(TST_NAME)-pbx-a
+CALL_B   ?= $(TST_NAME)-pbx-b
+CALL_MIN ?= 50
+CALL_W8T ?= 15
+CALL_SEED = /usr/share/asterisk/config
+CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf
+CALL_ENV ?= $(NET_ENV) \
+$(foreach f,$(CALL_CONF),-v $(CURDIR)/sip/$(f):$(CALL_SEED)/$(f):ro)
+
+#
+# $(call tst_wait,test-pbx) -> poll until asterisk in test-pbx is fully booted
+#
+tst_wait = for i in $$(seq $(TST_W8T)); do \
+	docker exec $(1) asterisk -x "core waitfullybooted" 2>/dev/null \
+	| grep -q "fully booted" && exit 0; sleep 1; done; \
+	echo "$(1) not fully booted within $(TST_W8T)s"; exit 1
+
 NET_SYSP := $(shell command -v nft)
 
 ifdef NET_SYSP
@@ -52,7 +70,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4)
+test-all: $(addprefix test_,1 2 3 4 5)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -94,6 +112,49 @@ test-up_4: test-up-net
 	#
 	docker run -d $(PBX_ENV) $(TST_REPO):$(call bld_tag,xtra,$(TST_VER))
 
+test-up_5: test-up-net sip/extensions_local.conf
+	#
+	#
+	#
+	# test (5) SIP call with audio between two $(CALL_TGT) instances
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	--network-alias pbx-a $(TST_REPO):$(call bld_tag,$(CALL_TGT),$(TST_VER))
+	docker run -d $(CALL_ENV) --name $(CALL_B) --hostname $(CALL_B) \
+	--network-alias pbx-b $(TST_REPO):$(call bld_tag,$(CALL_TGT),$(TST_VER))
+
+test_5: test-up_5 test-wait_5 test-call_5 test-down_5
+	#
+	#
+	# test (5) success ☺
+	#
+	#
+	#
+
+test-wait_5:
+	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B)))
+
+#
+# pbx-a calls pbx-b, which answers with a tone. pbx-a hangs up after a few
+# seconds and stores its RTP statistics, which must show received packets.
+#
+test-call_5:
+	docker exec $(CALL_A) asterisk -x \
+	"channel originate PJSIP/milliwatt@pbx-b extension s@test_call"
+	for i in $$(seq $(CALL_W8T)); do \
+	rx=$$(docker exec $(CALL_A) asterisk -x "dialplan show globals" \
+	| sed -n 's/.*TEST_RTCP=.*rxcount=\([0-9]*\).*/\1/p'); \
+	[ -n "$$rx" ] && break; sleep 1; done; \
+	echo "$(CALL_A) received $${rx:-0} RTP packets (minimum $(CALL_MIN))"; \
+	[ "$${rx:-0}" -ge $(CALL_MIN) ]
+
+test-down_5:
+	docker rm -fv $(CALL_A) $(CALL_B) 2>/dev/null || true
+
+sip/extensions_local.conf: ../src/privatedial/config/extensions_local.conf sip/extensions_test.conf
+	cat $^ > $@
+
 test-ping_%: test-version_%
 	#
 	#
@@ -112,15 +173,12 @@ test-logs_%:
 	docker container logs $(PBX_NAME) | grep 'docker-entrypoint.sh' || true
 
 test-wait_%:
-	for i in $$(seq $(TST_W8T)); do \
-	docker exec $(PBX_NAME) asterisk -x "core waitfullybooted" 2>/dev/null \
-	| grep -q "fully booted" && exit 0; sleep 1; done; \
-	echo "$(PBX_NAME) not fully booted within $(TST_W8T)s"; exit 1
+	$(call tst_wait,$(PBX_NAME))
 
 test-up-net:
 	docker network create $(NET_NAME) 2>/dev/null || true
 
-test-down: test-down_0 test-down-net
+test-down: test-down_0 test-down_5 test-down-net
 
 test-down_%:
 	docker rm -fv $(PBX_NAME) 2>/dev/null || true

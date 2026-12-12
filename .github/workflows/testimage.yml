@@ -19,3 +19,7 @@ jobs:
       shell: 'script -q -e -c "bash {0}"'
       run: |
         make test-all
+
+    - name: Run SIP echo test (needs internet, sip2sip.info)
+      continue-on-error: true
+      run: make test_6

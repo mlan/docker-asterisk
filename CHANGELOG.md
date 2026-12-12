@@ -8,6 +8,7 @@
 - [build](Makefile) Removed nonexistent target `test-up` from `TST_TGTE`.
 - [test](test/Makefile) Added test (5), a SIP call with audio between two instances, verifying that RTP packets are received.
 - [test](test/Makefile) Added test (6), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
+- [build](.github/workflows/testimage.yml) Now also runs test (6), with `continue-on-error`.
 
 # 1.1.14
 

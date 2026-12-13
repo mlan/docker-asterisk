@@ -53,6 +53,11 @@ SMS_JOHN  = +12025550160
 SMS_EXT   = +15017122661
 SMS_REQ   = Body=Hello+out&From=%2B12025550160&To=%2B15017122661
 SMS_ITSP  = /usr/share/itsp.php
+ROUTE_TGT ?= full
+ROUTE_JOHN = +12025550160
+ROUTE_JANE = +12025550161
+ROUTE_NAT  = 0701234567
+ROUTE_INT  = +46701234567
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -87,6 +92,25 @@ tst_rtp = for i in $$(seq $(CALL_W8T)); do \
 	echo "$(1) sent $$tx and received $$rx RTP packets (minimum $(2), $(3)% of sent)"; \
 	[ $$rx -ge $(2) ] && [ $$((rx * 100)) -ge $$((tx * $(3))) ]
 
+#
+# $(call tst_answer,test-pbx-c,+12025550160>jane.doe) -> poll test-pbx-c for
+# the caller and called extension stored by the test dialplan in the global
+# TEST_ANSWER and require that they are as expected.
+#
+tst_answer = for i in $$(seq $(CALL_W8T)); do \
+	ans=$$(docker exec $(1) asterisk -x "dialplan show globals" \
+	| sed -n 's/.*TEST_ANSWER=//p'); \
+	[ -n "$$ans" ] && break; sleep 1; done; \
+	echo "$(1) answered: $$ans (expected $(2))"; [ "$$ans" = "$(2)" ]
+
+#
+# $(call tst_clear,test-pbx-a test-pbx-c) -> clear the globals set by the
+# test dialplan, before the next call.
+#
+tst_clear = for c in $(1); do for v in TEST_ANSWER TEST_RTCP; do \
+	docker exec $$c asterisk -x "dialplan set global $$v \"\"" >/dev/null \
+	|| exit 1; done; done
+
 NET_SYSP := $(shell command -v nft)
 
 ifdef NET_SYSP
@@ -101,7 +125,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6 7)
+test-all: $(addprefix test_,1 2 3 4 5 6 7 8)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -275,14 +299,17 @@ test-up_8: test-up-net
 	#
 	#
 	#
-	# test (8) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
-	# needs internet access and is not part of test-all
+	# test (8) PrivateDial call routing, internal, outgoing and incoming calls, $(ROUTE_TGT)
+	# pbx-b is the PBX, pbx-c holds the phones of john.doe and jane.doe
+	# and pbx-a is the ITSP. The numbers must match those in test/config.
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	for n in a b c; do \
+	docker run -d $(CALL_ENV) --name $(TST_NAME)-pbx-$$n \
+	--hostname $(TST_NAME)-pbx-$$n --network-alias pbx-$$n \
+	$(TST_REPO):$(call bld_tag,$(ROUTE_TGT),$(TST_VER)) || exit 1; done
 
-test_8: test-up_8 test-wait_8 test-call_8 test-down_8
+test_8: test-up_8 test-wait_8 test-route_8 test-down_8
 	#
 	#
 	# test (8) success ☺
@@ -291,9 +318,53 @@ test_8: test-up_8 test-wait_8 test-call_8 test-down_8
 	#
 
 test-wait_8:
+	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B))) \
+	&& ($(call tst_wait,$(CALL_C)))
+
+test-route_8:
+	# internal: john.doe calls jane.doe, whose phone pbx-b dials
+	$(call tst_clear,$(CALL_C))
+	docker exec $(CALL_C) asterisk -x \
+	"channel originate PJSIP/$(ROUTE_JANE)@john-out extension s@test_call"
+	$(call tst_answer,$(CALL_C),$(ROUTE_JOHN)>jane.doe)
+	$(call tst_rtp,$(CALL_C),$(CALL_MIN),0)
+	# outgoing: john.doe calls a national number, which pbx-b prefixes with
+	# the country code and dials using the trunk pbx-a
+	$(call tst_clear,$(CALL_A) $(CALL_C))
+	docker exec $(CALL_C) asterisk -x \
+	"channel originate PJSIP/$(ROUTE_NAT)@john-out extension s@test_call"
+	$(call tst_answer,$(CALL_A),$(ROUTE_JOHN)>$(ROUTE_INT))
+	$(call tst_rtp,$(CALL_C),$(CALL_MIN),0)
+	# incoming: the ITSP pbx-a calls john.doe, whose phone pbx-b dials
+	$(call tst_clear,$(CALL_A) $(CALL_C))
+	docker exec $(CALL_A) asterisk -x \
+	"channel originate PJSIP/$(ROUTE_JOHN)@pbx-b extension s@test_call"
+	$(call tst_answer,$(CALL_C),anonymous>john.doe)
+	$(call tst_rtp,$(CALL_A),$(CALL_MIN),0)
+
+test-up_9: test-up-net
+	#
+	#
+	#
+	# test (9) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_9: test-up_9 test-wait_9 test-call_9 test-down_9
+	#
+	#
+	# test (9) success ☺
+	#
+	#
+	#
+
+test-wait_9:
 	$(call tst_wait,$(CALL_A))
 
-test-call_8:
+test-call_9:
 	#
 	# pbx-a calls the echo service with a tone. The echoed packets must be
 	# received and be about as many as those sent.
@@ -302,7 +373,7 @@ test-call_8:
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7 test-down_8:
+test-down_5 test-down_6 test-down_7 test-down_8 test-down_9:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 test-ping_%: test-version_%

@@ -14,7 +14,7 @@
 - [test](test/Makefile) Tests (5) to (8) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
 - [repo](README.md) Proofread documentation and code comments.
 - [asterisk](src/asterisk/config/modules.conf) Now sets `noload => res_pjsip_transport_websocket.so`. Otherwise pjproject runs out of module slots and `res_pjsip_messaging` fails to load, breaking SIP MESSAGE and thus SMS. Existing installations keep their `modules.conf`, so add this line manually.
-- [privatedial](src/privatedial/config/extensions_local.conf) Renamed the global `CONTRY_CODE` to `COUNTRY_CODE`. The dialplan still honors `CONTRY_CODE` when `COUNTRY_CODE` is unset, so existing installs keep working.
+- [privatedial](src/privatedial/config/extensions_local.conf) BREAKING. Renamed the global `CONTRY_CODE` to `COUNTRY_CODE`. Existing installations keep their configuration files, but when merging the new `extensions.conf`, also rename `CONTRY_CODE` to `COUNTRY_CODE` in `extensions_local.conf`.
 - [repo](README.md) Section on `SYSLOG_LEVEL` now states which level shows Asterisk errors, warnings, notices and verbose messages in `docker container logs`.
 
 # 1.1.14

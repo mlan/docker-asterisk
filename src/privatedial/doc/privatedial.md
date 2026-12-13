@@ -184,7 +184,7 @@ The action contexts call the subroutines. Most subroutines use the `${HINT}` cha
 ```ini
 [dp_lookup]
 ; hints are placed here see hint_exten in pjsip_wizard.conf
-exten => _0ZXXXXXX.,1,Goto(${CONTEXT},+${IF(${EXISTS(${GLOBAL(COUNTRY_CODE)})}?${GLOBAL(COUNTRY_CODE)}:${GLOBAL(CONTRY_CODE)})}${EXTEN:1},1)
+exten => _0ZXXXXXX.,1,Goto(${CONTEXT},+${GLOBAL(COUNTRY_CODE)}${EXTEN:1},1)
 exten => _ZXXXXXX.,1,Goto(${CONTEXT},+${EXTEN},1)
 
 [dp_call_inout]

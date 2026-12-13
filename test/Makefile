@@ -66,6 +66,8 @@ VM_LOG    = /tmp/smtp.log
 VM_MIN   ?= 3
 VM_SIZE  ?= 4000
 VM_W8T   ?= 30
+TLS_TGT  ?= full
+TLS_EXT   = srtp
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -134,7 +136,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9)
+test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -408,14 +410,17 @@ test-up_10: test-up-net
 	#
 	#
 	#
-	# test (10) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
-	# needs internet access and is not part of test-all
+	# test (10) SIP call using TLS signaling and SDES-SRTP media, $(TLS_TGT)
+	# pbx-c calls pbx-b using TLS. Both require SRTP, so the call only has audio
+	# if SRTP is negotiated.
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	for n in b c; do \
+	docker run -d $(CALL_ENV) --name $(TST_NAME)-pbx-$$n \
+	--hostname $(TST_NAME)-pbx-$$n --network-alias pbx-$$n \
+	$(TST_REPO):$(call bld_tag,$(TLS_TGT),$(TST_VER)) || exit 1; done
 
-test_10: test-up_10 test-wait_10 test-call_10 test-down_10
+test_10: test-up_10 test-wait_10 test-tls_10 test-down_10
 	#
 	#
 	# test (10) success ☺
@@ -424,9 +429,57 @@ test_10: test-up_10 test-wait_10 test-call_10 test-down_10
 	#
 
 test-wait_10:
+	($(call tst_wait,$(CALL_B))) && ($(call tst_wait,$(CALL_C)))
+
+test-tls_10:
+	# pbx-b listens for TLS using its self-signed certificate
+	docker exec $(CALL_B) sh -c "echo | openssl s_client -connect localhost:5061 2>/dev/null" \
+	| grep -q "subject=CN=$(CALL_B)"
+	# pbx-c calls pbx-b, which answers with a tone
+	docker exec $(CALL_C) asterisk -x "pjsip set history on"
+	docker exec $(CALL_C) asterisk -x \
+	"channel originate PJSIP/$(TLS_EXT)@tls-b extension s@test_call"
+	$(call tst_answer,$(CALL_B),tls-c>$(TLS_EXT))
+	$(call tst_rtp,$(CALL_C),$(CALL_MIN),0)
+	# The INVITE was sent using TLS, and both the offer and the answer have
+	# SRTP media with SDES keys.
+	ip=$$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $(CALL_B)); \
+	hist() { docker exec $(CALL_C) asterisk -x "pjsip show history entry $$1"; }; \
+	inv=$$(docker exec $(CALL_C) asterisk -x "pjsip show history" \
+	| grep -E "==> +$$ip:5061 +INVITE " | awk '{print $$1; exit}'); \
+	ok=$$(docker exec $(CALL_C) asterisk -x "pjsip show history" \
+	| grep -E "<== +$$ip:5061 +SIP/2.0 200 " | awk '{print $$1}' \
+	| while read e; do hist $$e | grep -q "^m=audio" && { echo $$e; break; }; done); \
+	srtp() { hist $$1 | grep -q "^m=audio [0-9]* RTP/SAVP " && hist $$1 | grep -q "^a=crypto:"; }; \
+	echo "$(CALL_C) sent INVITE (entry $${inv:-none}) to $$ip:5061 and received 200 OK (entry $${ok:-none})"; \
+	[ -n "$$inv" ] && [ -n "$$ok" ] \
+	&& hist $$inv | grep -q "^Via: SIP/2.0/TLS " \
+	&& srtp $$inv && srtp $$ok \
+	&& echo "both offer and answer have RTP/SAVP and a=crypto"
+
+test-up_11: test-up-net
+	#
+	#
+	#
+	# test (11) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_11: test-up_11 test-wait_11 test-call_11 test-down_11
+	#
+	#
+	# test (11) success ☺
+	#
+	#
+	#
+
+test-wait_11:
 	$(call tst_wait,$(CALL_A))
 
-test-call_10:
+test-call_11:
 	#
 	# pbx-a calls the echo service with a tone. The echoed packets must be
 	# received and be about as many as those sent.
@@ -435,7 +488,7 @@ test-call_10:
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10:
+test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 test-ping_%: test-version_%

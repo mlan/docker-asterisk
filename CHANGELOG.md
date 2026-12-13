@@ -16,6 +16,8 @@
 - [test](test/Makefile) Tests (5) to (10) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
 - [repo](README.md) Proofread documentation and code comments.
 - [asterisk](src/asterisk/config/modules.conf) Now sets `noload => res_pjsip_transport_websocket.so`. Otherwise pjproject runs out of module slots and `res_pjsip_messaging` fails to load, breaking SIP MESSAGE and thus SMS. Existing installations keep their `modules.conf`, so add this line manually.
+- [asterisk](src/asterisk/config/modules.conf) Now also sets `noload` for modules that fail to load or need configuration files not provided, mainly those depending on ARI, which is not loaded: `app_stasis`, `app_stasis_broadcast`, `res_stasis_broadcast`, `chan_websocket`, `res_websocket_client`, `res_aeap`, `res_speech_aeap`, `res_http_media_cache`, `res_config_sqlite3` and `res_fax_spandsp`. This removes error messages at startup.
+- [asterisk](src/asterisk/config) Added the configuration files `acl.conf`, `cdr.conf`, `cel.conf` and `udptl.conf`, which hold no settings, so that Asterisk no longer logs at startup that they are missing.
 - [privatedial](src/privatedial/config/extensions_local.conf) BREAKING. Renamed the global `CONTRY_CODE` to `COUNTRY_CODE`. Existing installations keep their configuration files, but when merging the new `extensions.conf`, also rename `CONTRY_CODE` to `COUNTRY_CODE` in `extensions_local.conf`.
 - [repo](README.md) Section on `SYSLOG_LEVEL` now states which level shows Asterisk errors, warnings, notices and verbose messages in `docker container logs`.
 

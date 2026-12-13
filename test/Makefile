@@ -239,11 +239,14 @@ test-ban_6:
 	docker exec $(CALL_B) autoban list jail | grep -qw "$$ip" \
 	&& { echo "$(CALL_C) ($$ip) jailed after $$((i + 1)) failed logins"; exit 0; }; \
 	done; echo "$(CALL_C) ($$ip) not jailed after $$(($(BAN_MAX) + 1)) failed logins"; exit 1
-	# pbx-b drops all packets from the jailed pbx-c
+	# pbx-b drops all packets from the jailed pbx-c. Only count responses from
+	# pbx-b, since pbx-c also qualifies its trunk pbx-a.
 	docker exec $(CALL_C) asterisk -x "pjsip set history clear"
 	$(BAN_CALL); sleep 4
-	n=$$(docker exec $(CALL_C) asterisk -x "pjsip show history" | grep -c "<=="); \
-	echo "$(CALL_C) received $$n SIP responses while jailed"; [ $$n -eq 0 ]
+	ip=$$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $(CALL_B)); \
+	n=$$(docker exec $(CALL_C) asterisk -x "pjsip show history" \
+	| grep "<== *$$ip:" | wc -l); \
+	echo "$(CALL_C) received $$n SIP responses from $(CALL_B) ($$ip) while jailed"; [ $$n -eq 0 ]
 
 test-call_5 test-call_6:
 	#

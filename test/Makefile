@@ -320,10 +320,10 @@ test-ping_%: test-version_%
 	#
 
 test-version_%:
-	docker exec -it $(PBX_NAME) asterisk -x "pjsip show version" | grep PJPROJECT
+	docker exec $(PBX_NAME) asterisk -x "pjsip show version" | grep PJPROJECT
 
 test-autoban_%:
-	case $* in [2-4]) docker exec -it $(PBX_NAME) autoban;; esac
+	case $* in [2-4]) docker exec $(PBX_NAME) autoban;; esac
 
 test-logs_%:
 	docker container logs $(PBX_NAME) | grep 'docker-entrypoint.sh' || true
@@ -352,7 +352,7 @@ $(addsuffix -cli,$(CNT_LIST)):
 	docker exec -it $(patsubst %-cli,$(TST_NAME)-%,$@) $(PBX_CMD)
 
 $(addsuffix -env,$(CNT_LIST)):
-	docker exec -it $(patsubst %-env,$(TST_NAME)-%,$@) env
+	docker exec $(patsubst %-env,$(TST_NAME)-%,$@) env
 
 $(addsuffix -logs,$(CNT_LIST)):
 	docker container logs $(patsubst %-logs,$(TST_NAME)-%,$@)
@@ -361,7 +361,7 @@ $(addsuffix -diff,$(CNT_LIST)):
 	docker container diff $(patsubst %-diff,$(TST_NAME)-%,$@)
 
 $(addsuffix -tools,$(CNT_LIST)):
-	docker exec -it $(patsubst %-tools,$(TST_NAME)-%,$@) \
+	docker exec $(patsubst %-tools,$(TST_NAME)-%,$@) \
 	apk --no-cache --update add \
 	nano less lsof htop openldap-clients bind-tools iputils strace util-linux \
 	pulseaudio-utils alsa-utils mariadb-client
@@ -370,7 +370,7 @@ $(addsuffix -htop,$(CNT_LIST)):
 	docker exec -it $(patsubst %-htop,$(TST_NAME)-%,$@) htop
 
 $(addsuffix -sv,$(CNT_LIST)):
-	docker exec -it $(patsubst %-sv,$(TST_NAME)-%,$@) sh -c 'sv status $$SVDIR/*'
+	docker exec $(patsubst %-sv,$(TST_NAME)-%,$@) sh -c 'sv status $$SVDIR/*'
 
 $(addsuffix -nsrule,$(CNT_LIST)):
 	sudo nsenter -n -t $(call dkr_cnt_pid,$(patsubst %-nsrule,$(TST_NAME)-%,$@)) $(NET_RULE)

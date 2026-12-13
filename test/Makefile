@@ -61,8 +61,8 @@ CALL_SEED = /usr/share/asterisk/config
 CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf \
 	websms.conf
 CALL_ENV ?= $(NET_ENV) $(CAP_ENV) \
-$(foreach f,$(CALL_CONF),-v $(CURDIR)/sip/$(f):$(CALL_SEED)/$(f):ro) \
--v $(CURDIR)/sip/itsp.php:$(SMS_ITSP):ro
+$(foreach f,$(CALL_CONF),-v $(CURDIR)/config/$(f):$(CALL_SEED)/$(f):ro) \
+-v $(CURDIR)/config/itsp.php:$(SMS_ITSP):ro
 
 #
 # $(call tst_wait,test-pbx) -> poll until asterisk in test-pbx is fully booted
@@ -143,7 +143,7 @@ test-up_4: test-up-net
 	#
 	docker run -d $(PBX_ENV) $(TST_REPO):$(call bld_tag,xtra,$(TST_VER))
 
-test-up_5: test-up-net sip/extensions_local.conf
+test-up_5: test-up-net
 	#
 	#
 	#
@@ -170,7 +170,7 @@ test-wait_5:
 # test (6) autoban jails pbx-c after repeated failed logins to pbx-b, while
 # pbx-a, the control, can still call pbx-b with audio
 #
-test-up_6: test-up-net sip/extensions_local.conf
+test-up_6: test-up-net
 	#
 	#
 	#
@@ -226,9 +226,9 @@ test-call_5 test-call_6:
 
 #
 # test (7) WebSMS. pbx-b is the PBX, whereas pbx-c is both the phone of
-# john.doe and the mock ITSP. The numbers must match those in test/sip.
+# john.doe and the mock ITSP. The numbers must match those in test/config.
 #
-test-up_7: test-up-net sip/extensions_local.conf
+test-up_7: test-up-net
 	#
 	#
 	#
@@ -278,7 +278,7 @@ test-sms_7:
 #
 # test (8) needs internet access and is not part of test-all
 #
-test-up_8: test-up-net sip/extensions_local.conf
+test-up_8: test-up-net
 	#
 	#
 	#
@@ -310,9 +310,6 @@ test-call_8:
 
 test-down_5 test-down_6 test-down_7 test-down_8:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
-
-sip/extensions_local.conf: ../src/privatedial/config/extensions_local.conf sip/extensions_test.conf
-	cat $^ > $@
 
 test-ping_%: test-version_%
 	#

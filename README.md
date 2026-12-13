@@ -168,6 +168,8 @@ The seeding procedure will leave any existing configuration untouched. If config
 
 The level of output for logging is in the range of 0 to 8. 1 means emergency logging only, 2 for alert messages, 3 for critical messages only, 4 for error or worse, 5 for warning or worse, 6 for notice or worse, 7 for info or worse, 8 for debug. Default: `SYSLOG_LEVEL=4`
 
+Asterisk sends its log messages to syslog, so they are shown by `docker container logs` according to this level: Asterisk errors need level 4, warnings level 5, notices level 6 and verbose messages level 8. Verbose messages also depend on the Asterisk verbosity, which is 0 unless set otherwise. To see verbose messages, such as the dialplan steps, set `SYSLOG_LEVEL=8` and give the syslog channel its own verbosity in `logger.conf`, for example, `syslog.local0 = verbose(3),notice,warning,error`.
+
 # Add-ons
 
 The `mlan/asterisk` repository contains add-ons that utilize and extend the already impressive capabilities of Asterisk.

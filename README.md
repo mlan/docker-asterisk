@@ -15,7 +15,7 @@ This (unofficial) repository provides a dockerized Asterisk PBX.
 - [PrivateDial](src/privatedial), customizable Asterisk configuration
 - [WebSMS](src/websms), send and receive messages, SMS, over HTTP
 - [AutoBan](src/autoban), a built-in intrusion detection and prevention system
-- Additionally provides the [G.729](https://en.wikipedia.org/wiki/G.729) and [G.723.1](https://en.wikipedia.org/wiki/G.723.1) audio codecs
+- Additionally provides the [G.729](https://en.wikipedia.org/wiki/G.729) and [G.723.1](https://en.wikipedia.org/wiki/G.723.1) audio codecs, on `amd64`
 - Small image size based on [Alpine Linux](https://alpinelinux.org/)
 - [Demo](#docker-compose-example) based on `docker-compose.yml` and `Makefile` files
 - Automatic integration of [Let’s Encrypt](https://letsencrypt.org/) TLS certificates using the reverse proxy [Traefik](https://docs.traefik.io/)
@@ -25,6 +25,7 @@ This (unofficial) repository provides a dockerized Asterisk PBX.
 - Health check
 - Logs directed to the docker daemon with configurable level
 - Multi-stage build providing the images `mini`, `base`, `full` and `xtra`
+- [Multi-platform build](#multi-platform-build) for `amd64`, `arm64`, `arm/v7`, `arm/v6`, `ppc64le`, `riscv64` and `s390x`
 
 ## Tags
 

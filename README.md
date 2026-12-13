@@ -329,6 +329,8 @@ It’s recommended that passwords used in SIP digests are at least 8 characters 
 
 Asterisk natively provides several audio and video [codec modules](https://wiki.asterisk.org/wiki/display/AST/Codec+Modules). Additionally, the [G.729](https://en.wikipedia.org/wiki/G.729) and [G.723.1](https://en.wikipedia.org/wiki/G.723.1) audio codecs have been copied to the image. These are maintained by [arkadijs/asterisk-g72x](https://github.com/arkadijs/asterisk-g72x).
 
+Binaries of these codecs only exist for x86, so they are only included in the `amd64` images. Images for other platforms lack G.729 and G.723.1.
+
 # Container audio
 
 The `mlan/asterisk` container supports two-way audio using [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio/). This allows you to use the Asterisk console channel to do some management or debugging. The audio stream is passed between the container and host by sharing the user's pulse UNIX socket.
@@ -396,11 +398,18 @@ COPY	src/*/php $DOCKER_PHP_DIR/
 COPY	sub/*/php $DOCKER_PHP_DIR/
 COPY	src/*/config $DOCKER_SEED_CONF_DIR/
 COPY	src/*/nft $DOCKER_SEED_NFT_DIR/
-COPY	sub/*/module $DOCKER_DL_DIR/
 ```
+
+The codec binaries, downloaded to `sub/codecs/download` and verified by `make`, are copied to the `full` and `xtra` images by the `codecs` stage of the `Dockerfile`, which selects the binaries matching the target platform, if any.
 
 There is also a mechanism for excluding files from being copied to the image from some source-module directories. Source-module directories to be excluded are listed in the file [`.dockerignore`](https://docs.docker.com/engine/reference/builder/#dockerignore-file). Since we don't want files from the module `notused` we list it in the `.dockerignore` file:
 
 ```sh
 src/notused
 ```
+
+## Multi-platform build
+
+By default, `make build-all` builds the images for `linux/amd64` only, set by `BLD_PLAT`. To build them for all supported platforms, listed in `BLD_PLATS`, run `make build-plats`. These are `linux/amd64`, `linux/arm64`, `linux/arm/v7`, `linux/arm/v6`, `linux/ppc64le`, `linux/riscv64` and `linux/s390x`, which are all Alpine architectures for which there is an `alpine` base image, except `linux/386`, where Asterisk crashes with the configuration provided. Keeping images of several platforms under one tag needs the [containerd image store](https://docs.docker.com/engine/storage/containerd/).
+
+Building for a platform other than the host's needs QEMU emulation. To register it on the host, which changes a kernel setting and needs a privileged container, run `make binfmt` once.

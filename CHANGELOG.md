@@ -20,6 +20,9 @@
 - [asterisk](src/asterisk/config) Added the configuration files `acl.conf`, `cdr.conf`, `cel.conf` and `udptl.conf`, which hold no settings, so that Asterisk no longer logs at startup that they are missing. Existing installations keep their configuration files, so copy these files manually.
 - [privatedial](src/privatedial/config/extensions_local.conf) BREAKING. Renamed the global `CONTRY_CODE` to `COUNTRY_CODE`. Existing installations keep their configuration files, but when merging the new `extensions.conf`, also rename `CONTRY_CODE` to `COUNTRY_CODE` in `extensions_local.conf`.
 - [repo](README.md) Section on `SYSLOG_LEVEL` now states which level shows Asterisk errors, warnings, notices and verbose messages in `docker container logs`.
+- [build](Dockerfile) Now builds for any platform with an `alpine` base image. The new stage `codecs` selects the G.723.1 and G.729 binaries matching the target platform. Binaries only exist for x86, so only `amd64` images include these codecs.
+- [build](Makefile) New variables `BLD_PLAT` (default `linux/amd64`) and `BLD_PLATS`, and new targets `build-plats`, building for all platforms in `BLD_PLATS`, and `binfmt`, registering QEMU emulation on the host.
+- [build](Makefile) Codec binaries are now downloaded under their original names and verified against the published `MD5SUM`. `sub/codecs/module` is no longer used.
 
 # 1.1.14
 

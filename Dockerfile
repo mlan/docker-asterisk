@@ -128,6 +128,38 @@ HEALTHCHECK CMD sv status ${SVDIR}/*
 
 #
 #
+# stage: codecs
+#
+# Select the G.723.1 and G.729 codec binaries matching the target platform.
+# Binaries only exist for x86. The 32-bit ones crash Asterisk on Alpine (musl),
+# so only amd64 gets codecs. For other platforms /codecs is left empty, so no
+# codecs are copied to the image. This stage runs on the build platform, so it
+# needs no emulation.
+#
+#
+
+FROM	--platform=$BUILDPLATFORM $DIST:$REL AS codecs
+ARG 	TARGETARCH
+ARG 	CODEC_VER=ast220
+COPY	sub/codecs/download/ /download/
+RUN 	mkdir -p /codecs \
+	&& case "$TARGETARCH" in \
+	amd64) cpu=x86_64-core2 ;; \
+	*) cpu= ;; \
+	esac \
+	&& for codec in g723 g729; do \
+	bin=/download/codec_$codec-$CODEC_VER-gcc4-glibc-$cpu.so; \
+	if [ -n "$cpu" ] && [ -f $bin ]; then \
+	cp $bin /codecs/codec_$codec.so; \
+	echo "Platform $TARGETARCH: using $(basename $bin)"; \
+	else \
+	echo "Platform $TARGETARCH: no codec_$codec binary"; \
+	fi; \
+	done
+
+
+#
+#
 # target: full
 #
 # Add sounds and configure ALSA plugin to PulseAudio
@@ -137,10 +169,10 @@ HEALTHCHECK CMD sv status ${SVDIR}/*
 FROM	base AS full
 
 #
-# Copy patent-encumbered codecs to image
+# Copy patent-encumbered codecs to image, if available for the platform
 #
 
-COPY	sub/*/module $DOCKER_DL_DIR/
+COPY	--from=codecs /codecs/ $DOCKER_DL_DIR/
 
 #
 # Install packages supporting audio

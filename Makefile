@@ -6,14 +6,20 @@
 -include    *.mk
 
 BLD_ARG  ?= --build-arg DIST=alpine --build-arg REL=3.25 --build-arg PHP_VER=php85
-BLD_ARC  ?= --platform=linux/amd64
+BLD_PLAT ?= linux/amd64
+BLD_PLATS?= linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6,linux/ppc64le,linux/riscv64,linux/s390x
+BLD_ARC  ?= --platform=$(BLD_PLAT)
 BLD_REPO ?= mlan/asterisk
 BLD_VER  ?= latest
 BLD_TGT  ?= full
 BLD_TGTS ?= mini base full xtra
 BLD_CMT  ?= HEAD
 BLD_CVER ?= ast220
-BLD_DNLD ?= curl -o
+BLD_CURL ?= http://asterisk.hosting.lv/bin
+BLD_CCPU ?= x86_64-core2
+BLD_CBIN ?= $(foreach c,g723 g729,$(foreach p,$(BLD_CCPU),\
+	sub/codecs/download/codec_$(c)-$(BLD_CVER)-gcc4-glibc-$(p).so))
+BLD_DNLD ?= curl -f -o
 BLD_KIT  ?= DOCKER_BUILDKIT=1
 
 TST_REPO ?= $(BLD_REPO)
@@ -39,8 +45,12 @@ build-all: $(addprefix build_,$(BLD_TGTS))
 
 build: build_$(BLD_TGT)
 
+build-plats:
+	$(MAKE) build-all BLD_PLAT=$(BLD_PLATS)
+
 build_%: pre_build
-	$(BLD_KIT) docker build $(BLD_ARC) $(BLD_ARG) --target $* \
+	$(BLD_KIT) docker build $(BLD_ARC) $(BLD_ARG) \
+	--build-arg CODEC_VER=$(BLD_CVER) --target $* \
 	$(addprefix --tag $(BLD_REPO):,$(call bld_tags,$*,$(BLD_VER))) .
 
 pre_build: Dockerfile pre_autoban pre_codecs
@@ -49,8 +59,8 @@ pre_build: Dockerfile pre_autoban pre_codecs
 pre_autoban: sub/autoban/php/ami.class.inc
 	
 
-pre_codecs: codec_g723.so codec_g729.so
-	
+pre_codecs: $(BLD_CBIN)
+
 
 sub/autoban/php/ami.class.inc: submodule
 	mkdir -p $(@D)
@@ -59,16 +69,23 @@ sub/autoban/php/ami.class.inc: submodule
 submodule:
 	git submodule update --init --recursive
 
-codec_%.so: sub/codecs/download/codec_%-$(BLD_CVER).so
-	mkdir -p sub/codecs/module
-	cp --remove-destination $< sub/codecs/module/$@
-
-.PRECIOUS: sub/codecs/download/%.so
-
+#
+# Download a codec binary and verify it against the published MD5SUM.
+# The Dockerfile selects which of them to use for each target platform.
+#
 sub/codecs/download/%.so:
 	mkdir -p $(@D)
-	$(BLD_DNLD) $@ http://asterisk.hosting.lv/bin/$*-gcc4-glibc-x86_64-core2.so
+	$(BLD_DNLD) $@ $(BLD_CURL)/$*.so
+	curl -fs $(BLD_CURL)/MD5SUM | grep " $*.so$$" | (cd $(@D) && md5sum -c -) \
+	|| (rm -f $@; false)
 	chmod 0755 $@
+
+#
+# Register QEMU emulators, needed to build for other platforms than the
+# host's. This changes a kernel setting on the host and needs --privileged.
+#
+binfmt:
+	docker run --privileged --rm tonistiigi/binfmt --install all
 
 variables:
 	make -pn | grep -A1 "^# makefile"| grep -v "^#\|^--" | sort | uniq

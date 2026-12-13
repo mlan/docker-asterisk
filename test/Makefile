@@ -120,7 +120,7 @@ test-up_2: test-up-net
 	#
 	#
 	#
-	# test (2) run base
+	# test (2) run base with defaults (is there smoke?)
 	#
 	#
 	docker run -d $(PBX_ENV) $(TST_REPO):$(call bld_tag,base,$(TST_VER))
@@ -129,7 +129,7 @@ test-up_3: test-up-net
 	#
 	#
 	#
-	# test (3) run full
+	# test (3) run full with defaults (is there smoke?)
 	#
 	#
 	docker run -d $(PBX_ENV) $(TST_REPO):$(call bld_tag,full,$(TST_VER))
@@ -138,7 +138,7 @@ test-up_4: test-up-net
 	#
 	#
 	#
-	# test (4) run xtra
+	# test (4) run xtra with defaults (is there smoke?)
 	#
 	#
 	docker run -d $(PBX_ENV) $(TST_REPO):$(call bld_tag,xtra,$(TST_VER))
@@ -166,15 +166,13 @@ test_5: test-up_5 test-wait_5 test-call_5 test-down_5
 test-wait_5:
 	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B)))
 
-#
-# test (6) autoban jails pbx-c after repeated failed logins to pbx-b, while
-# pbx-a, the control, can still call pbx-b with audio
-#
 test-up_6: test-up-net
 	#
 	#
 	#
 	# test (6) autoban jails repeated failed logins, $(BAN_TGT)
+	# autoban should jail pbx-c after repeated failed logins to pbx-b, while
+	# pbx-a, the control, can still call pbx-b with audio
 	#
 	#
 	for n in a b c; do \
@@ -214,25 +212,23 @@ test-ban_6:
 	n=$$(docker exec $(CALL_C) asterisk -x "pjsip show history" | grep -c "<=="); \
 	echo "$(CALL_C) received $$n SIP responses while jailed"; [ $$n -eq 0 ]
 
-#
-# pbx-a calls pbx-b, which answers with a tone. pbx-a hangs up after a few
-# seconds and stores its RTP statistics, which must show received packets.
-# In test (6) pbx-a is the control, which is not jailed.
-#
 test-call_5 test-call_6:
+	#
+	# pbx-a calls pbx-b, which answers with a tone. pbx-a hangs up after a few
+	# seconds and stores its RTP statistics, which must show received packets.
+	# In test (6) pbx-a is the control, which is not jailed.
+	#
 	docker exec $(CALL_A) asterisk -x \
 	"channel originate PJSIP/milliwatt@pbx-b extension s@test_call"
 	$(call tst_rtp,$(CALL_A),$(CALL_MIN),0)
 
-#
-# test (7) WebSMS. pbx-b is the PBX, whereas pbx-c is both the phone of
-# john.doe and the mock ITSP. The numbers must match those in test/config.
-#
 test-up_7: test-up-net
 	#
 	#
 	#
 	# test (7) WebSMS, incoming and outgoing SMS, $(SMS_TGT)
+	# pbx-b is the PBX, whereas pbx-c is both the phone of john.doe
+	# and the mock ITSP. The numbers must match those in test/config.
 	#
 	#
 	for n in b c; do \
@@ -275,14 +271,12 @@ test-sms_7:
 	echo "ITSP received request: $$req"; \
 	[ "$$req" = "$(SMS_REQ)" ]
 
-#
-# test (8) needs internet access and is not part of test-all
-#
 test-up_8: test-up-net
 	#
 	#
 	#
 	# test (8) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
 	#
 	#
 	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
@@ -299,11 +293,11 @@ test_8: test-up_8 test-wait_8 test-call_8 test-down_8
 test-wait_8:
 	$(call tst_wait,$(CALL_A))
 
-#
-# pbx-a calls the echo service with a tone. The echoed packets must be
-# received and be about as many as those sent.
-#
 test-call_8:
+	#
+	# pbx-a calls the echo service with a tone. The echoed packets must be
+	# received and be about as many as those sent.
+	#
 	docker exec $(CALL_A) asterisk -x \
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))

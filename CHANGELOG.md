@@ -10,9 +10,10 @@
 - [test](test/Makefile) Added test (6), verifying that autoban jails an address after repeated failed logins and drops its packets, while another address can still call.
 - [test](test/Makefile) Added test (7), verifying WebSMS: an SMS posted to `websmsd` reaches a phone as a SIP MESSAGE, and a SIP MESSAGE from a phone to an external number is posted to a mock ITSP by `websms`.
 - [test](test/Makefile) Added test (8), verifying PrivateDial call routing: a phone calls another phone, a phone calls a national number, which is prefixed with the country code and dialed using the trunk, and the trunk calls a phone.
-- [test](test/Makefile) Added test (9), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
-- [build](.github/workflows/testimage.yml) Now also runs test (9), with `continue-on-error`.
-- [test](test/Makefile) Tests (5) to (9) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
+- [test](test/Makefile) Added test (9), verifying PrivateDial voice mail: a caller to a busy phone leaves a voice message, which is emailed, with the recording attached, to a mock SMTP server and then deleted.
+- [test](test/Makefile) Added test (10), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
+- [build](.github/workflows/testimage.yml) Now also runs test (10), with `continue-on-error`.
+- [test](test/Makefile) Tests (5) to (10) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
 - [repo](README.md) Proofread documentation and code comments.
 - [asterisk](src/asterisk/config/modules.conf) Now sets `noload => res_pjsip_transport_websocket.so`. Otherwise pjproject runs out of module slots and `res_pjsip_messaging` fails to load, breaking SIP MESSAGE and thus SMS. Existing installations keep their `modules.conf`, so add this line manually.
 - [privatedial](src/privatedial/config/extensions_local.conf) BREAKING. Renamed the global `CONTRY_CODE` to `COUNTRY_CODE`. Existing installations keep their configuration files, but when merging the new `extensions.conf`, also rename `CONTRY_CODE` to `COUNTRY_CODE` in `extensions_local.conf`.

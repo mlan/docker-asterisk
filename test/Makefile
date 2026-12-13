@@ -58,16 +58,25 @@ ROUTE_JOHN = +12025550160
 ROUTE_JANE = +12025550161
 ROUTE_NAT  = 0701234567
 ROUTE_INT  = +46701234567
+VM_TGT   ?= full
+VM_JIM    = +12025550162
+VM_MBOX   = jim.doe@example.com
+VM_SMTP   = /usr/share/smtp.php
+VM_LOG    = /tmp/smtp.log
+VM_MIN   ?= 3
+VM_SIZE  ?= 4000
+VM_W8T   ?= 30
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
 ECHO_PCT ?= 50
 CALL_SEED = /usr/share/asterisk/config
 CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf \
-	websms.conf
+	websms.conf minivm.conf
 CALL_ENV ?= $(NET_ENV) $(CAP_ENV) \
 $(foreach f,$(CALL_CONF),-v $(CURDIR)/config/$(f):$(CALL_SEED)/$(f):ro) \
--v $(CURDIR)/config/itsp.php:$(SMS_ITSP):ro
+-v $(CURDIR)/config/itsp.php:$(SMS_ITSP):ro \
+-v $(CURDIR)/config/smtp.php:$(VM_SMTP):ro
 
 #
 # $(call tst_wait,test-pbx) -> poll until asterisk in test-pbx is fully booted
@@ -125,7 +134,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6 7 8)
+test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -346,14 +355,18 @@ test-up_9: test-up-net
 	#
 	#
 	#
-	# test (9) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
-	# needs internet access and is not part of test-all
+	# test (9) PrivateDial voice mail by email, $(VM_TGT)
+	# pbx-a, the ITSP, calls jim.doe on pbx-b, whose phone on pbx-c is busy,
+	# so pbx-b records a voice message and emails it to the mock SMTP server
+	# on pbx-c. The numbers must match those in test/config.
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	for n in a b c; do \
+	docker run -d $(CALL_ENV) --name $(TST_NAME)-pbx-$$n \
+	--hostname $(TST_NAME)-pbx-$$n --network-alias pbx-$$n \
+	$(TST_REPO):$(call bld_tag,$(VM_TGT),$(TST_VER)) || exit 1; done
 
-test_9: test-up_9 test-wait_9 test-call_9 test-down_9
+test_9: test-up_9 test-wait_9 test-voicemail_9 test-down_9
 	#
 	#
 	# test (9) success ☺
@@ -362,9 +375,55 @@ test_9: test-up_9 test-wait_9 test-call_9 test-down_9
 	#
 
 test-wait_9:
+	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B))) \
+	&& ($(call tst_wait,$(CALL_C)))
+
+test-voicemail_9:
+	# pbx-c starts the mock SMTP server
+	docker exec -d $(CALL_C) php $(VM_SMTP)
+	# pbx-a calls jim.doe and sends a tone for a while, then hangs up
+	docker exec $(CALL_A) asterisk -x \
+	"channel originate PJSIP/$(VM_JIM)@pbx-b extension s@test_voicemail"
+	# the mail must reach the mailbox, report the duration of the message
+	# and have the recording attached
+	for i in $$(seq $(VM_W8T)); do \
+	docker exec $(CALL_C) grep -q '^--voicemail_.*--' $(VM_LOG) 2>/dev/null \
+	&& break; sleep 1; done; \
+	mail=$$(docker exec $(CALL_C) cat $(VM_LOG) 2>/dev/null | tr -d '\r'); \
+	to=$$(echo "$$mail" | sed -n 's/^To: //p'); \
+	dur=$$(echo "$$mail" | sed -n 's/.* left you a \([0-9]*\):\([0-9]*\) long message.*/\1*60+\2/p'); \
+	dur=$$(($${dur:-0})); \
+	size=$$(echo "$$mail" | sed -n '/^Content-Disposition: attachment/,/^--voicemail_/p' \
+	| grep -v '^Content-\|^--voicemail_\|^$$' | base64 -d 2>/dev/null | wc -c); \
+	echo "$(CALL_C) received mail to $$to with a $${dur}s message and a $$size byte recording"; \
+	echo "$$to" | grep -qF "<$(VM_MBOX)>" && [ $$dur -ge $(VM_MIN) ] && [ $$size -ge $(VM_SIZE) ]
+	# pbx-b deletes the recording once mailed
+	n=$$(docker exec $(CALL_B) find /var/spool/asterisk/voicemail/example.com -type f | wc -l); \
+	echo "$(CALL_B) keeps $$n voice mail files"; [ $$n -eq 0 ]
+
+test-up_10: test-up-net
+	#
+	#
+	#
+	# test (10) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_10: test-up_10 test-wait_10 test-call_10 test-down_10
+	#
+	#
+	# test (10) success ☺
+	#
+	#
+	#
+
+test-wait_10:
 	$(call tst_wait,$(CALL_A))
 
-test-call_9:
+test-call_10:
 	#
 	# pbx-a calls the echo service with a tone. The echoed packets must be
 	# received and be about as many as those sent.
@@ -373,7 +432,7 @@ test-call_9:
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7 test-down_8 test-down_9:
+test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 test-ping_%: test-version_%

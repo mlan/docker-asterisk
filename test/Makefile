@@ -18,21 +18,11 @@ PBX_NAME ?= $(TST_NAME)-pbx
 PBX_DOM  ?= example.com
 PBX_FQDN ?= pbx.$(PBX_DOM)
 PBX_CMD  ?= asterisk -r
-PBX_SIPP ?= 5060
-PBX_SIPS ?= 5061
-PBX_RTPP ?= 10000-10099
-PBX_SMSP ?= 8080
-EXP_ENV  ?= \
--p $(PBX_SIPP):$(PBX_SIPP)/udp \
--p $(PBX_SIPP):$(PBX_SIPP) \
--p $(PBX_SIPS):$(PBX_SIPS) \
--p $(PBX_RTPP):$(PBX_RTPP)/udp \
--p $(PBX_SMSP):80
 CAP_ENV  ?= \
 --cap-add SYS_PTRACE \
 --cap-add=NET_ADMIN \
 --cap-add=NET_RAW
-PBX_ENV  ?= $(NET_ENV) $(EXP_ENV) $(CAP_ENV) $(LOC_ENV) \
+PBX_ENV  ?= $(NET_ENV) $(CAP_ENV) $(LOC_ENV) \
 --name $(PBX_NAME) \
 --hostname $(PBX_FQDN) \
 -e SYSLOG_LEVEL=8

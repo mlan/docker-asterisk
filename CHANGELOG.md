@@ -4,6 +4,7 @@
 - [test](test/Makefile) Now runs `autoban` also in test 4 (xtra).
 - [test](test/Makefile) Target `test-all` now ends with `test-down`, removing the test network.
 - [test](test/Makefile) Removed unused acme, imap/pop3, volume and `PBXV_ENV` leftovers.
+- [test](test/Makefile) Tests (1) to (4) no longer publish ports on the host, which made them fail when a port, such as 5060 or 8080, was already in use. Removed `EXP_ENV` and `PBX_SIPP`, `PBX_SIPS`, `PBX_RTPP` and `PBX_SMSP`.
 - [test](test) Removed unused `ssl.mk` and the `ssl` and `acme` directories.
 - [build](Makefile) Removed nonexistent target `test-up` from `TST_TGTE`.
 - [test](test/Makefile) Added test (5), a SIP call with audio between two instances, verifying that RTP packets are received.

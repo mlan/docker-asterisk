@@ -159,6 +159,13 @@ The volume `tele-conf` in the [demo](#docker-compose-example), which uses `docke
 docker run -d -v tele-conf:/srv ... mlan/asterisk
 ```
 
+Use a named volume, as above, rather than a bind mount of an empty host directory, such as `-v ./srv:/srv`. When docker mounts an empty named volume, it first copies the contents of `/srv` in the image, that is, the directories the symbolic links point to, into the volume. Docker does not do this for bind mounts. Then the directories are missing, so seeding fails, and Asterisk starts without configuration. To use a bind mount anyway, populate the host directory with the contents of `/srv` in the image before starting the container:
+
+```sh
+mkdir srv
+docker run --rm --entrypoint cp -v ./srv:/mnt mlan/asterisk -a /srv/. /mnt
+```
+
 ## Seeding procedure
 
 The `mlan/asterisk` image contains sample configuration files placed in a seeding directory. The actual configuration directory is empty. When the container starts, the configuration directory, `/etc/asterisk`, is scanned. If it is found to be empty, sample configuration files from the seeding directory are copied to the configuration directory.

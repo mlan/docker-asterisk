@@ -750,6 +750,25 @@ test-tx_13:
 	# websms needs 3 or 4 arguments
 	! docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM)
 	$(call web_log,We did not get exactly 3 or 4 arguments)
+	# with no response check, any response with HTTP status 2xx is a success,
+	# also one that is not JSON, and other statuses are failures
+	$(call web_conf,resp)
+	$(call web_resp,OK)
+	docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	docker exec $(PBX_NAME) sh -c 'echo 503 > /tmp/itsp.code'
+	! docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	docker exec $(PBX_NAME) rm /tmp/itsp.code
+	$(call web_log,but got HTTP status (503))
+	# a response that is not JSON fails a key=value check
+	$(call web_conf,plain)
+	! docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	$(call web_log,return is not JSON)
+	# a pattern is matched against the response
+	$(call web_conf,pattern)
+	docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	$(call web_resp,NOK)
+	! docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	$(call web_log,return did not match (/^OK/))
 
 test-rx_13:
 	# zadarma: requests with a valid signature are accepted, others refused,

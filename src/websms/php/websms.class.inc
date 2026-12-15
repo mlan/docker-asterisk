@@ -121,8 +121,8 @@ class Websms {
 			$this->curl_init();
 			$this->curl_auth($query_data);
 			$this->curl_data($query_data);
-			$resp_data = $this->curl_send();
-			return $this->resp_check($resp_data);
+			$resp = $this->curl_send();
+			return $this->resp_check($resp);
 		} else {
 			return false;
 		}
@@ -492,27 +492,27 @@ class Websms {
 	}
 	/*--------------------------------------------------------------------------
 	Send POST query, read response and close.
-	@return  array  $resp_data
+	@return  mixed  $resp array, the HTTP status 'code' and response 'body',
+	                or boolean false if the request could not be sent
 	*/
 	private function curl_send() {
-		$resp_json = curl_exec($this->curl);
-		if (!empty($resp_json)) {
-			$resp_data = json_decode($resp_json,true);
-		} else {
-			$resp_data = false;
-			trigger_error("Curl error: ".curl_error($this->curl));
+		$body = curl_exec($this->curl);
+		if ($body === false) {
+			trigger_error(sprintf("Unable to send request (%s)",
+				curl_error($this->curl)), E_USER_WARNING);
+			return false;
 		}
-		$curl_info = curl_getinfo($this->curl);
-		curl_close($this->curl);
-		//$this->debug($curl_info);
-		$this->debug($resp_json);
-		return $resp_data;
+		$code = curl_getinfo($this->curl, CURLINFO_RESPONSE_CODE);
+		$this->debug($body);
+		return ['code' => $code, 'body' => $body];
 	}
 	/*--------------------------------------------------------------------------
 	Check response and set exit code accordingly.
-	The response check is controlled by the variable resp_check. It can be:
-	= null; No check, we will always exit with status true
-	= "key=value" If value of key in response is equal to value exit true otherwise false
+	A response with an HTTP status other than 2xx is a failure. Otherwise the
+	check is controlled by the variable resp_check. It can be:
+	= null; No check, we will exit with status true
+	= "key=value" If value of key in the JSON response is equal to value exit
+	  true otherwise false, eg, "status=success" matches the response below
 	= "/pattern/"; If pattern matches response exit with status true otherwise false
 	{
 		"status":"success",
@@ -520,32 +520,46 @@ class Websms {
 		"cost":0.24,
 		"currency":"USD"
 	}
-	@param  array $resp_data
+	@param  mixed $resp array from curl_send() or boolean false
 	@return Boolean true if resp_check matches, otherwise false
 	*/
-	private function resp_check($resp_data) {
+	private function resp_check($resp) {
 		$resp_check = $this->config('websms','resp_check');
 		$url_host = $this->config('websms','url_host');
 		$auth_user = $this->config('websms','auth_user');
-		if (empty($resp_data)) return false;
+		if ($resp === false) return false;
+		if ($resp['code'] < 200 || $resp['code'] > 299) {
+			trigger_error(sprintf("Called (%s) but got HTTP status (%s)",
+				$url_host,$resp['code']), E_USER_WARNING);
+			trigger_error(sprintf("Response was: %s",$resp['body']));
+			return false;
+		}
 		if (!empty($resp_check)) {
 			if (strpos($resp_check, '=') !== false) { // "key=value"
-				list($test_key, $test_value) = explode('=',$resp_check);
+				list($test_key, $test_value) = explode('=',$resp_check,2);
+				$resp_data = json_decode($resp['body'],true);
+				if (!is_array($resp_data)) {
+					trigger_error(sprintf("Called (%s) but return is not JSON, so cannot check (%s)",
+						$url_host,$resp_check), E_USER_WARNING);
+					trigger_error(sprintf("Response was: %s",$resp['body']));
+					return false;
+				}
 				// test hierarchically
+				$resp_value = null;
 				array_walk_recursive($resp_data, function($val,$key) use (&$resp_value,$test_key) {
 					if ($key === $test_key) $resp_value = $val;
 				});
 				if ($resp_value !== $test_value) {
 					trigger_error(sprintf("Called (%s) but return did not match (%s = %s != %s)",
 						$url_host,$test_key,$resp_value,$test_value), E_USER_WARNING);
-					trigger_error(sprintf("Response was: %s",json_encode($resp_data)));
+					trigger_error(sprintf("Response was: %s",$resp['body']));
 					return false;
 				}
 			} else { // "/pattern/"
-				if (!preg_match($resp_check,$resp_data)) {
-					trigger_error(sprintf("Called (%s) but return did not match (%s != %s)",
-						$url_host,$resp_data,$resp_check), E_USER_WARNING);
-					trigger_error(sprintf("Response was: %s",json_encode($resp_data)));
+				if (preg_match($resp_check,$resp['body']) !== 1) {
+					trigger_error(sprintf("Called (%s) but return did not match (%s)",
+						$url_host,$resp_check), E_USER_WARNING);
+					trigger_error(sprintf("Response was: %s",$resp['body']));
 					return false;
 				}
 			}

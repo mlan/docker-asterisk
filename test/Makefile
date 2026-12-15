@@ -63,6 +63,7 @@ ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
 ECHO_PCT ?= 50
 CALL_SEED = /usr/share/asterisk/config
+CALL_ETC  = /etc/asterisk
 CALL_CONF = pjsip_transport.conf pjsip_endpoint.conf extensions_local.conf \
 	websms.conf minivm.conf
 CALL_ENV ?= $(NET_ENV) $(CAP_ENV) \
@@ -77,6 +78,19 @@ tst_wait = for i in $$(seq $(TST_W8T)); do \
 	docker exec $(1) asterisk -x "core waitfullybooted" 2>/dev/null \
 	| grep -q "fully booted" && exit 0; sleep 1; done; \
 	echo "$(1) not fully booted within $(TST_W8T)s"; exit 1
+
+#
+# $(call tst_ready,test-pbx-a test-pbx-b) -> wait until Asterisk in each
+# container is fully booted, then reload the PJSIP wizard in each. Asterisk
+# resolves the host names in remote_hosts only when loading the configuration,
+# so a container started before another, e.g., pbx-a before pbx-b, would not
+# identify calls from it. The touch makes the reload include unchanged files.
+#
+tst_ready = for c in $(1); do ($(call tst_wait,$$c)) || exit 1; done; \
+	for c in $(1); do \
+	docker exec $$c sh -c "touch $(CALL_ETC)/pjsip*.conf" \
+	&& docker exec $$c asterisk -x "module reload res_pjsip_config_wizard.so" \
+	>/dev/null || exit 1; done
 
 #
 # $(call tst_rtp,test-pbx-a,50,0) -> poll test-pbx-a for the RTP statistics
@@ -189,7 +203,7 @@ test_5: test-up_5 test-wait_5 test-call_5 test-down_5
 	#
 
 test-wait_5:
-	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B)))
+	$(call tst_ready,$(CALL_A) $(CALL_B))
 
 test-up_6: test-up-net
 	#
@@ -214,8 +228,7 @@ test_6: test-up_6 test-wait_6 test-ban_6 test-call_6 test-down_6
 	#
 
 test-wait_6:
-	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B))) \
-	&& ($(call tst_wait,$(CALL_C)))
+	$(call tst_ready,$(CALL_A) $(CALL_B) $(CALL_C))
 
 test-ban_6:
 	# pbx-b has nobody in jail and rejects the wrong password of pbx-c
@@ -273,7 +286,7 @@ test_7: test-up_7 test-wait_7 test-sms_7 test-down_7
 	#
 
 test-wait_7:
-	($(call tst_wait,$(CALL_B))) && ($(call tst_wait,$(CALL_C)))
+	$(call tst_ready,$(CALL_B) $(CALL_C))
 
 test-sms_7:
 	# pbx-c starts the mock ITSP
@@ -322,8 +335,7 @@ test_8: test-up_8 test-wait_8 test-route_8 test-down_8
 	#
 
 test-wait_8:
-	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B))) \
-	&& ($(call tst_wait,$(CALL_C)))
+	$(call tst_ready,$(CALL_A) $(CALL_B) $(CALL_C))
 
 test-route_8:
 	# internal: john.doe calls jane.doe, whose phone pbx-b dials
@@ -370,8 +382,7 @@ test_9: test-up_9 test-wait_9 test-voicemail_9 test-down_9
 	#
 
 test-wait_9:
-	($(call tst_wait,$(CALL_A))) && ($(call tst_wait,$(CALL_B))) \
-	&& ($(call tst_wait,$(CALL_C)))
+	$(call tst_ready,$(CALL_A) $(CALL_B) $(CALL_C))
 
 test-voicemail_9:
 	# pbx-c starts the mock SMTP server
@@ -419,7 +430,7 @@ test_10: test-up_10 test-wait_10 test-tls_10 test-down_10
 	#
 
 test-wait_10:
-	($(call tst_wait,$(CALL_B))) && ($(call tst_wait,$(CALL_C)))
+	$(call tst_ready,$(CALL_B) $(CALL_C))
 
 test-tls_10:
 	# pbx-b listens for TLS using its self-signed certificate

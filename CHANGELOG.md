@@ -16,6 +16,7 @@
 - [test](test/Makefile) Added test (11), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
 - [build](.github/workflows/testimage.yml) Now also runs test (11), with `continue-on-error`.
 - [test](test/Makefile) Tests (5) to (11) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
+- [test](test/Makefile) Tests (5) to (10) now reload the PJSIP wizard in each container once all have booted. Asterisk resolves the host names in `remote_hosts` only when loading its configuration, so pbx-a, started before pbx-b, could fail to identify calls from pbx-b, making test (8) fail on some hosts.
 - [repo](README.md) Proofread documentation and code comments.
 - [asterisk](src/asterisk/config/modules.conf) Now sets `noload => res_pjsip_transport_websocket.so`. Otherwise pjproject runs out of module slots and `res_pjsip_messaging` fails to load, breaking SIP MESSAGE and thus SMS. Existing installations keep their `modules.conf`, so add this line manually.
 - [asterisk](src/asterisk/config/modules.conf) Now also sets `noload` for modules that fail to load or need configuration files not provided, mainly those depending on ARI, which is not loaded: `app_stasis`, `app_stasis_broadcast`, `res_stasis_broadcast`, `chan_websocket`, `res_websocket_client`, `res_aeap`, `res_speech_aeap`, `res_http_media_cache`, `res_config_sqlite3` and `res_fax_spandsp`. This removes error messages at startup. Existing installations keep their `modules.conf`, so add these lines manually.

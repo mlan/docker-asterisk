@@ -61,6 +61,12 @@ TLS_EXT   = srtp
 AB_TGT   ?= base
 AB_CLNT  ?= alpine:3.25
 AB_JAIL  ?= 5
+PST_TGT  ?= full
+PST_VOL  ?= $(TST_NAME)-srv
+PST_MARK  = ; test (12) marker
+PST_CERT  = /etc/ssl/asterisk/cert.pem
+PST_ENV  ?= $(NET_ENV) $(CAP_ENV) -v $(PST_VOL):/srv \
+--name $(PBX_NAME) --hostname $(PBX_NAME)
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -158,7 +164,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10 11)
+test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10 11 12)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -541,14 +547,20 @@ test-up_12: test-up-net
 	#
 	#
 	#
-	# test (12) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
-	# needs internet access and is not part of test-all
+	# test (12) persistent storage and environment variables, $(PST_TGT)
+	# A container, using the volume $(PST_VOL) at /srv, seeds the configuration
+	# and applies the environment variables. The configuration is changed, and
+	# the container is replaced by a new one using the volume.
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	docker rm -fv $(PBX_NAME) 2>/dev/null || true
+	docker volume rm -f $(PST_VOL) >/dev/null 2>&1 || true
+	docker volume create $(PST_VOL) >/dev/null
+	docker run -d $(PST_ENV) -e SYSLOG_LEVEL=6 -e WEBSMSD_PORT=8080 \
+	-e TLS_KEYBITS=3072 -e TLS_CERTDAYS=60 \
+	$(TST_REPO):$(call bld_tag,$(PST_TGT),$(TST_VER))
 
-test_12: test-up_12 test-wait_12 test-call_12 test-down_12
+test_12: test-up_12 test-wait_12 test-env_12 test-reuse_12 test-down_12
 	#
 	#
 	# test (12) success ☺
@@ -557,9 +569,72 @@ test_12: test-up_12 test-wait_12 test-call_12 test-down_12
 	#
 
 test-wait_12:
+	$(call tst_wait,$(PBX_NAME))
+
+test-env_12:
+	# the configuration is seeded, and kept on the volume
+	docker logs $(PBX_NAME) 2>&1 | grep -q "Seeding asterisk configuration"
+	[ "$$(docker exec $(PBX_NAME) readlink /etc/asterisk)" = "/srv/etc/asterisk" ]
+	docker exec $(PBX_NAME) test -s /srv/etc/asterisk/extensions.conf
+	# SYSLOG_LEVEL sets the level of syslogd
+	docker exec $(PBX_NAME) ps -o args | grep -q "syslogd -nO- -l6 "
+	# WEBSMSD_PORT sets the port of websmsd
+	docker exec $(PBX_NAME) netstat -ltn | grep -q ":8080 "
+	! docker exec $(PBX_NAME) netstat -ltn | grep -q ":80 "
+	# TLS_KEYBITS and TLS_CERTDAYS set the key length and the validity of the
+	# self-signed certificate
+	docker exec $(PBX_NAME) openssl x509 -in $(PST_CERT) -noout -text \
+	| grep -q "Public-Key: (3072 bit)"
+	docker exec $(PBX_NAME) openssl x509 -in $(PST_CERT) -noout -checkend $$((59 * 86400))
+	! docker exec $(PBX_NAME) openssl x509 -in $(PST_CERT) -noout -checkend $$((61 * 86400))
+	# change the configuration, and note the certificate
+	docker exec $(PBX_NAME) sh -c 'echo "$(PST_MARK)" >> /etc/asterisk/extensions_local.conf'
+	docker exec $(PBX_NAME) sh -c 'openssl x509 -in $(PST_CERT) -noout -fingerprint > /srv/test-cert'
+
+test-reuse_12:
+	# replace the container by one using the same volume and the defaults,
+	# except that websmsd is disabled
+	docker rm -f $(PBX_NAME) >/dev/null
+	docker run -d $(PST_ENV) -e WEBSMSD_PORT= \
+	$(TST_REPO):$(call bld_tag,$(PST_TGT),$(TST_VER))
+	$(call tst_wait,$(PBX_NAME))
+	# the configuration is not seeded again, so the changes are kept, as is
+	# the certificate
+	! docker logs $(PBX_NAME) 2>&1 | grep -q "Seeding asterisk configuration"
+	docker exec $(PBX_NAME) grep -qxF "$(PST_MARK)" /etc/asterisk/extensions_local.conf
+	docker exec $(PBX_NAME) sh -c '[ "$$(openssl x509 -in $(PST_CERT) -noout -fingerprint)" = "$$(cat /srv/test-cert)" ]'
+	# the defaults apply: syslogd level 4, and websmsd is disabled
+	docker exec $(PBX_NAME) ps -o args | grep -q "syslogd -nO- -l4 "
+	docker exec $(PBX_NAME) sv status /etc/service/websmsd | grep -q "^down:"
+	@echo "$(PBX_NAME) kept its configuration and certificate on $(PST_VOL)"
+
+test-down_12:
+	docker rm -fv $(PBX_NAME) 2>/dev/null || true
+	docker volume rm -f $(PST_VOL) >/dev/null 2>&1 || true
+
+test-up_13: test-up-net
+	#
+	#
+	#
+	# test (13) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_13: test-up_13 test-wait_13 test-call_13 test-down_13
+	#
+	#
+	# test (13) success ☺
+	#
+	#
+	#
+
+test-wait_13:
 	$(call tst_wait,$(CALL_A))
 
-test-call_12:
+test-call_13:
 	#
 	# pbx-a calls the echo service with a tone. The echoed packets must be
 	# received and be about as many as those sent.
@@ -568,7 +643,7 @@ test-call_12:
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_12:
+test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_13:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 test-ping_%: test-version_%
@@ -594,7 +669,7 @@ test-wait_%:
 test-up-net:
 	docker network create $(NET_NAME) 2>/dev/null || true
 
-test-down: test-down_0 test-down_5 test-down-net
+test-down: test-down_0 test-down_5 test-down_12 test-down-net
 
 test-down_%:
 	docker rm -fv $(PBX_NAME) 2>/dev/null || true

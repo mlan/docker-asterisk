@@ -39,6 +39,8 @@ class Websms {
 			'val_unicode' => null,
 		],
 		'websmsd' => [
+			'auth_method' => null,
+			'auth_secret' => null,
 			'key_body'    => "Body",
 			'key_echo'    => null,
 			'key_from'    => "From",
@@ -79,6 +81,7 @@ class Websms {
 	public function rx_query() {
 		if ($this->identify_remote()) {
 			$this->if_echo_exit();
+			if (!$this->verify()) return false;
 			return $this->message_data();
 		} else return false;
 	}
@@ -285,28 +288,38 @@ class Websms {
 		return false;
 	}
 	/*--------------------------------------------------------------------------
-	Receive an additional header "Signature",
-	$signatureTest = base64_encode(hash_hmac('sha1', $_POST['result'], API_SECRET));
-	@param array $post HTTP POST
+	Verify the request using auth_method, if it is set.
+	'zadarma':
+		The request has the header "Signature", which must be
+		base64_encode(hash_hmac('sha1', $_POST['result'], auth_secret)).
+	Requests are refused if the signature is missing or wrong, or if
+	auth_method is unknown or auth_secret is not set.
 	@return Boolean true if HTTP request was verified
 	*/
-	private function verify($post) {
+	private function verify() {
 		$auth_method = $this->config('websmsd','auth_method');
 		$auth_secret = $this->config('websmsd','auth_secret');
 		switch ($auth_method) {
 		case '':
 			return true;
-			break;
 		case 'zadarma':
-			$result = $post['result'];
-			$sign = $post['Signature'];
+			$result = $_POST['result'] ?? null;
+			$sign = $_SERVER['HTTP_SIGNATURE'] ?? null;
+			if (empty($auth_secret) || !is_string($result) || !is_string($sign)) {
+				trigger_error(sprintf("Request is NOT verified (auth_method=%s), %s",
+					$auth_method, empty($auth_secret) ? "auth_secret is not set" :
+					"result or Signature is missing"), E_USER_WARNING);
+				return false;
+			}
 			$sign_expected = base64_encode(hash_hmac('sha1', $result, $auth_secret));
-			return ($sign === $sign_expected);
-			break;
+			if (hash_equals($sign_expected, $sign)) return true;
+			trigger_error(sprintf("Request is NOT verified (auth_method=%s), wrong Signature",
+				$auth_method), E_USER_WARNING);
+			return false;
 		default:
-			trigger_error("Unknown method (auth_method=$auth_method)", E_USER_WARNING);
-			return true;
-			break;
+			trigger_error(sprintf("Request is NOT verified, unknown method (auth_method=%s)",
+				$auth_method), E_USER_WARNING);
+			return false;
 		}
 	}
 	/*--------------------------------------------------------------------------

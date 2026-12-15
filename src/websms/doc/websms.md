@@ -82,6 +82,24 @@ The ITSP [Zadarma](https://zadarma.com/en/support/api) uses an authentication me
 
 The signature also uses the `url_path` part of the full request URL. To accommodate this scheme, the full URL is separated into `url_host` and `url_path`. The actual request will use a URL which is the concatenation of `url_host` and `url_path`.
 
+### Incoming authentication
+
+Some ITSPs sign their requests, so that `websmsd` can verify that they come from the ITSP. Define the method using `auth_method` and the secret key using `auth_secret` in the `[websmsd]` section. Requests that cannot be verified are refused. Currently there is support for: `zadarma`.
+
+#### `zadarma`
+
+[Zadarma](https://zadarma.com/en/support/api) sends incoming SMS with the fields of the message, `caller_id`, `caller_did` and `text`, JSON-encoded in the POST field `result`, and the header `Signature`, which is computed from `result` and the secret key of the API. It also tests the web server using echo requests.
+
+```ini
+[websmsd]
+auth_method     = zadarma
+auth_secret     = secret
+key_echo        = zd_echo
+key_from        = caller_id
+key_to          = caller_did
+key_body        = text
+```
+
 ### Incoming access control
 
 Since most ITSPs do not implement incoming authentication, but operate using a limited range of IP addresses, we can filter incoming source addresses to achieve some access control. Use `remt_addr` to limit incoming access using comma separated address ranges in [CIDR](https://en.wikipedia.org/wiki/Classless_Inter-Domain_Routing) format. By default any source address is permitted.
@@ -159,6 +177,8 @@ One difference is that the strings, "yes", "no", "true", "false" and "null" have
 | [websms]   | val_numform []  |                              | string  | Number format to use, e.g., "E164" will omit the leading "+" in international numbers. |
 | [websms]   | val_static []   |                              | string  | Add key-value pairs, e.g., "key1=value1,key2=value2"         |
 | [websms]   | val_unicode []  |                              | string  | Set to "UCS-2" to limit Unicode characters to U+FFFF. Use "key=value" to add a key-value pair when non-BMP characters are present. |
+| [websmsd]  | auth_method []  |                              | string  | Method to verify incoming requests, e.g., "zadarma". If not defined, requests are not verified. |
+| [websmsd]  | auth_secret []  |                              | string  | Secret key used to verify incoming requests.                 |
 | [websmsd]  | key_body []     | Body                         | string  | HTTP POST key name holding the SMS message.                  |
 | [websmsd]  | key_echo []     |                              | string  | Some ITSPs test that the client responds by expecting it to echo the value in this key, e.g., "zd_echo". |
 | [websmsd]  | key_from []     | From                         | string  | HTTP POST key name holding SMS origination phone number.     |

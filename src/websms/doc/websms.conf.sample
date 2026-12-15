@@ -24,6 +24,8 @@
 ;val_unicode     = ""      ;set to "UCS-2" to limit Unicode characters to U+FFFF
 
 ;[websmsd]
+;auth_method     = ""      ;verify incoming requests using this method, eg "zadarma"
+;auth_secret     = ""      ;secret key used to verify incoming requests
 ;key_body        = Body    ;http POST key name holding the sms message
 ;key_echo        = ""      ;some ITSPs test that the client responds by echoing its value, eg "zd_echo"
 ;key_from        = From    ;http POST key name holding sms origination phone number

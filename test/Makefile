@@ -77,6 +77,8 @@ WEB_POST  = --data-urlencode dst=$(WEB_FROM) --data-urlencode src=$(WEB_TO) \
 	--data-urlencode text=Hi
 WEB_ZSIG  = $$b = file_get_contents("/tmp/itsp.body"); \
 	echo base64_encode(hash_hmac("sha1", "/v1/sms/send/" . $$b . md5($$b), "secret"));
+WEB_ZRES  = {"caller_id":"$(WEB_TO)","caller_did":"$(WEB_FROM)","text":"Hi"}
+WEB_ZIN   = echo base64_encode(hash_hmac("sha1", $$argv[1], "secret"));
 WEB_ENV  ?= $(NET_ENV) --name $(PBX_NAME) --hostname $(PBX_NAME) \
 -e SYSLOG_LEVEL=8 \
 -v $(CURDIR)/config/itsp.php:$(SMS_ITSP):ro \
@@ -750,6 +752,19 @@ test-tx_13:
 	$(call web_log,We did not get exactly 3 or 4 arguments)
 
 test-rx_13:
+	# zadarma: requests with a valid signature are accepted, others refused,
+	# while echo requests, which have no signature, are answered
+	$(call web_conf,zadarma-in)
+	sig=$$(docker exec $(PBX_NAME) php -r '$(WEB_ZIN)' '$(WEB_ZRES)'); \
+	[ "$$(docker exec $(PBX_NAME) curl -s -H "Signature: $$sig" \
+	--data-urlencode 'result=$(WEB_ZRES)' http://localhost/hook)" = "ack" ]
+	[ -z "$$(docker exec $(PBX_NAME) curl -s -H 'Signature: d3Jvbmc=' \
+	--data-urlencode 'result=$(WEB_ZRES)' http://localhost/hook)" ]
+	$(call web_log,wrong Signature)
+	[ -z "$$(docker exec $(PBX_NAME) curl -s \
+	--data-urlencode 'result=$(WEB_ZRES)' http://localhost/hook)" ]
+	$(call web_log,result or Signature is missing)
+	[ "$$(docker exec $(PBX_NAME) curl -s 'http://localhost/hook?zd_echo=abc123')" = "abc123" ]
 	# the path selects the acknowledgement, and an unknown path is refused
 	$(call web_conf,websmsd)
 	[ "$$(docker exec $(PBX_NAME) curl -s $(WEB_POST) http://localhost/hook/1)" = "ack 1" ]

@@ -58,6 +58,9 @@ VM_SIZE  ?= 4000
 VM_W8T   ?= 30
 TLS_TGT  ?= full
 TLS_EXT   = srtp
+AB_TGT   ?= base
+AB_CLNT  ?= alpine:3.25
+AB_JAIL  ?= 5
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -126,6 +129,21 @@ tst_clear = for c in $(1); do for v in TEST_ANSWER TEST_RTCP; do \
 	docker exec $$c asterisk -x "dialplan set global $$v \"\"" >/dev/null \
 	|| exit 1; done; done
 
+#
+# $(call tst_ab,blacklist,192.0.2.1 192.0.2.2) -> require that the NFT set
+# blacklist of test-pbx-b holds exactly the given addresses.
+#
+tst_ab = got=$$(docker exec $(CALL_B) autoban list $(1)); \
+	echo "$(CALL_B) $(1): $$got (expected $(2))"; [ "$$got" = "$(2)" ]
+
+#
+# $(call tst_ping,dropped) -> require that test-pbx-b drops (or accepts) a
+# ping from test-pbx-c.
+#
+tst_ping = (if docker exec $(CALL_C) ping -c 1 -W 1 $(CALL_B) >/dev/null 2>&1; \
+	then got=accepted; else got=dropped; fi; \
+	echo "$(CALL_B) $$got ping from $(CALL_C) (expected $(1))"; [ "$$got" = "$(1)" ])
+
 NET_SYSP := $(shell command -v nft)
 
 ifdef NET_SYSP
@@ -140,7 +158,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10)
+test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10 11)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -462,14 +480,18 @@ test-up_11: test-up-net
 	#
 	#
 	#
-	# test (11) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
-	# needs internet access and is not part of test-all
+	# test (11) AutoBan command line and state, $(AB_TGT)
+	# autoban adds and deletes addresses in the NFT sets of pbx-b, which drop
+	# or accept the packets of the client pbx-c accordingly, and keeps them
+	# across a restart. The jail time is $(AB_JAIL)s, see test/config/autoban.conf.
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	docker run -d $(NET_ENV) $(CAP_ENV) --name $(CALL_B) --hostname $(CALL_B) \
+	-v $(CURDIR)/config/autoban.conf:$(CALL_SEED)/autoban.conf:ro \
+	$(TST_REPO):$(call bld_tag,$(AB_TGT),$(TST_VER))
+	docker run -d $(NET_ENV) --name $(CALL_C) $(AB_CLNT) sleep 600
 
-test_11: test-up_11 test-wait_11 test-call_11 test-down_11
+test_11: test-up_11 test-wait_11 test-cli_11 test-down_11
 	#
 	#
 	# test (11) success ☺
@@ -478,9 +500,66 @@ test_11: test-up_11 test-wait_11 test-call_11 test-down_11
 	#
 
 test-wait_11:
+	$(call tst_wait,$(CALL_B))
+
+test-cli_11:
+	# the client reaches pbx-b, until its address is blacklisted, unless it is
+	# also whitelisted, which takes precedence
+	ip=$$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $(CALL_C)); \
+	$(call tst_ping,accepted) \
+	&& docker exec $(CALL_B) autoban add blacklist = $$ip && $(call tst_ping,dropped) \
+	&& docker exec $(CALL_B) autoban add whitelist = $$ip && $(call tst_ping,accepted) \
+	&& docker exec $(CALL_B) autoban del all = $$ip && $(call tst_ping,accepted)
+	# add and delete addresses, given directly or taken from other sets
+	docker exec $(CALL_B) autoban add blacklist = 192.0.2.1 192.0.2.2
+	$(call tst_ab,blacklist,192.0.2.1 192.0.2.2)
+	docker exec $(CALL_B) autoban add whitelist = blacklist
+	$(call tst_ab,whitelist,192.0.2.1 192.0.2.2)
+	docker exec $(CALL_B) autoban del blacklist = 192.0.2.1
+	$(call tst_ab,blacklist,192.0.2.2)
+	docker exec $(CALL_B) autoban del all = 192.0.2.2
+	$(call tst_ab,blacklist,)
+	$(call tst_ab,whitelist,192.0.2.1)
+	# an invalid address is not added
+	docker exec $(CALL_B) autoban add blacklist = 192.0.2.999
+	$(call tst_ab,blacklist,)
+	# a jailed address is released after the jail time, but stays on parole
+	docker exec $(CALL_B) autoban add jail parole = 192.0.2.3
+	$(call tst_ab,jail,192.0.2.3)
+	docker exec $(CALL_B) autoban show | grep -E "^ *192\.0\.2\.3 +$(AB_JAIL)s +"
+	sleep $$(($(AB_JAIL) + 1))
+	$(call tst_ab,jail,)
+	$(call tst_ab,parole,192.0.2.3)
+	# the sets are kept across a restart
+	docker restart $(CALL_B) >/dev/null
+	$(call tst_wait,$(CALL_B))
+	$(call tst_ab,whitelist,192.0.2.1)
+	$(call tst_ab,parole,192.0.2.3)
+	docker exec $(CALL_B) autoban help | grep -q "USAGE"
+
+test-up_12: test-up-net
+	#
+	#
+	#
+	# test (12) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_12: test-up_12 test-wait_12 test-call_12 test-down_12
+	#
+	#
+	# test (12) success ☺
+	#
+	#
+	#
+
+test-wait_12:
 	$(call tst_wait,$(CALL_A))
 
-test-call_11:
+test-call_12:
 	#
 	# pbx-a calls the echo service with a tone. The echoed packets must be
 	# received and be about as many as those sent.
@@ -489,7 +568,7 @@ test-call_11:
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11:
+test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_12:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 test-ping_%: test-version_%

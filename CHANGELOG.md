@@ -13,9 +13,10 @@
 - [test](test/Makefile) Added test (8), verifying PrivateDial call routing: a phone calls another phone, a phone calls a national number, which is prefixed with the country code and dialed using the trunk, and the trunk calls a phone.
 - [test](test/Makefile) Added test (9), verifying PrivateDial voice mail: a caller to a busy phone leaves a voice message, which is emailed, with the recording attached, to a mock SMTP server and then deleted.
 - [test](test/Makefile) Added test (10), a SIP call using TLS signaling and SDES-SRTP media: pbx-c calls pbx-b using TLS, with the self-signed certificate generated at startup, and both require SRTP. Verifies that the INVITE is sent using TLS, that both offer and answer have `RTP/SAVP` with `a=crypto`, and that RTP packets are received.
-- [test](test/Makefile) Added test (11), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
-- [build](.github/workflows/testimage.yml) Now also runs test (11), with `continue-on-error`.
-- [test](test/Makefile) Tests (5) to (11) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
+- [test](test/Makefile) Added test (11), verifying the AutoBan command line and state: `autoban add`, `del`, `list`, `show` and `help`, addresses given directly or taken from other sets, that an invalid address is not added, that a jailed address is released after the jail time but stays on parole, that the sets are kept across a restart, and that the blacklist drops and the whitelist accepts packets.
+- [test](test/Makefile) Added test (12), a SIP echo call to `sip:4444@sip2sip.info`. It needs internet access and is not part of `test-all`.
+- [build](.github/workflows/testimage.yml) Now also runs test (12), with `continue-on-error`.
+- [test](test/Makefile) Tests (5) to (10) and (12) use the `full` image with `CAP_ENV`, so calls pass the autoban nftables rules.
 - [test](test/Makefile) Tests (5) to (10) now reload the PJSIP wizard in each container once all have booted. Asterisk resolves the host names in `remote_hosts` only when loading its configuration, so pbx-a, started before pbx-b, could fail to identify calls from pbx-b, making test (8) fail on some hosts.
 - [repo](README.md) Proofread documentation and code comments.
 - [asterisk](src/asterisk/config/modules.conf) Now sets `noload => res_pjsip_transport_websocket.so`. Otherwise pjproject runs out of module slots and `res_pjsip_messaging` fails to load, breaking SIP MESSAGE and thus SMS. Existing installations keep their `modules.conf`, so add this line manually.

@@ -39,6 +39,7 @@
 - [build](Makefile) New variables `BLD_PLAT` (default `linux/amd64`) and `BLD_PLATS`, and new targets `build-plats`, building for all platforms in `BLD_PLATS`, and `binfmt`, registering QEMU emulation on the host.
 - [build](Makefile) Codec binaries are now downloaded under their original names and verified against the published `MD5SUM`. `sub/codecs/module` is no longer used.
 - [websms](src/websms/php/websms.class.inc) SECURITY. `websmsd` now verifies incoming requests when `auth_method` is set in `[websmsd]`. With `auth_method = zadarma` the header `Signature` must match `result`, signed using `auth_secret`. Before, the verification existed but was never called, so any request was accepted. Requests with an unknown `auth_method` are now refused. The new keys are documented in `websms.md` and `websms.conf.sample`.
+- [websms](src/websms/php/websms.class.inc) Fixed `websms` logging "Unknown authorization method" for every SMS with `auth_method = none`, which the PHP INI parser reads as an empty string. The note in `websms.md` on which strings need quotation marks now also lists "on", "off" and "none".
 - [test](test/Makefile) Tests (5) to (10) now also qualify the trunk of each other container until it is available, once all have booted. A contact that could not be resolved at startup stays unavailable until the next qualify, a minute later, so calls to it failed, making test (5) fail on some runs.
 
 # 1.1.14

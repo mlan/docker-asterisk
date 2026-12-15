@@ -461,6 +461,7 @@ class Websms {
 		$url_path = $this->config('websms','url_path');
 		switch ($auth_method) {
 		case 'none':
+		case '': // the PHP INI parser reads none as an empty string
 			break;
 		case 'plain':
 			if (!empty($key_user) && !empty($auth_user) && !empty($key_secret) && !empty($auth_secret)) {

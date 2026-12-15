@@ -716,6 +716,12 @@ test-tx_13:
 	docker exec -d $(PBX_NAME) php -S 0.0.0.0:8080 $(SMS_ITSP)
 	for i in $$(seq $(CALL_W8T)); do docker exec $(PBX_NAME) \
 	curl -so /dev/null http://localhost:8080 && break; sleep 1; done
+	# none: no credentials are sent, and no warning is logged
+	$(call web_conf,none)
+	$(call web_resp,{"status":"success"})
+	docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	$(call web_req,auth,)
+	! $(call web_log,Unknown authorization method)
 	# plain: credentials and static fields are added, keys are renamed, the
 	# leading + and 00 are removed, and non-BMP characters are replaced by
 	# U+FFFD. The response check passes, also for a nested key, and fails.

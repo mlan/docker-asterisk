@@ -159,7 +159,7 @@ context         = dp_entry_text_in
 ### Configuring WebSMS, websms.conf
 
 The WebSMS configuration is kept in `websms.conf`. This file is parsed by [PHP](https://secure.php.net/manual/en/function.parse-ini-file.php), which, luckily, accepts a syntax similar to Asterisk's configuration files.
-One difference is that the strings, "yes", "no", "true", "false" and "null" have to be within quotation marks, otherwise they will be interpreted as Boolean by the PHP parser. In the table below some key names end with []. The square brackets are not part of the actual key name, instead they indicate that the key can hold multiple values allowing more than one SMS API interface to be configured.
+One difference is that the strings, "yes", "no", "true", "false", "on", "off", "none" and "null" have to be within quotation marks, otherwise they will be interpreted as Boolean or empty by the PHP parser. `auth_method = none` works either way. In the table below some key names end with []. The square brackets are not part of the actual key name, instead they indicate that the key can hold multiple values allowing more than one SMS API interface to be configured.
 
 | Section    | Key             | Default                      | Format  | Description                                                  |
 | ---------- | --------------- | ---------------------------- | ------- | ------------------------------------------------------------ |

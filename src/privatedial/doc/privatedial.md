@@ -58,6 +58,13 @@ outbound_auth/password = password
 
 With some ITSP SIP servers you need to explicitly state which transport to use. In such a case add the following to the section above: `transport = udp`, for UDP.
 
+Incoming calls from the trunk are identified by the IP addresses of `remote_hosts`. Asterisk resolves these host names only when it loads its configuration, at startup. If a name cannot be resolved then, for instance because DNS is not yet available, or if its addresses later change, incoming calls from the trunk are not identified, and are rejected, until the names are resolved again. Since `pjsip reload` skips configuration files that have not changed, resolve the names again by restarting Asterisk, `sv restart asterisk`, or by touching the files and reloading the wizard:
+
+```sh
+docker compose exec tele sh -c 'touch /etc/asterisk/pjsip*.conf'
+docker compose exec tele asterisk -rx 'module reload res_pjsip_config_wizard.so'
+```
+
 ### SIP Users
 
 PJSIP endpoints are defined using the [PJSIP Wizard](https://wiki.asterisk.org/wiki/display/AST/PJSIP+Configuration+Wizard) in the configuration file `pjsip_endpoint.conf`. For convenience the templates `w_term_io` and `w_term_i` have been defined in `pjsip_wizard.conf`.

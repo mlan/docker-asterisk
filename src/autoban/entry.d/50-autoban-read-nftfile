@@ -46,7 +46,11 @@ if [ ! -s ${nft_file} ]; then
 fi
 
 #
-# If nft_file exists have NFT import it
+# If nft_file exists have NFT import it.
+# State files saved by earlier versions can hold the whole ruleset, including
+# tables nft cannot load, such as the one Docker uses for its DNS. Then nft
+# loads nothing, so instead load only our table and, if that also fails, the
+# seed.
 #
 
 if [ -f ${nft_file} ]; then
@@ -54,5 +58,12 @@ if [ -f ${nft_file} ]; then
 	if nft delete table $DOCKER_NFT_TABLE 2>/dev/null; then
 		dc_log 4 "nft table $DOCKER_NFT_TABLE was overwritten"
 	fi
-	nft -f ${nft_file}
+	if ! nft -f ${nft_file} 2>/dev/null; then
+		dc_log 4 "Unable to import $nft_file, importing only table $DOCKER_NFT_TABLE."
+		sed -n "/^table ip $DOCKER_NFT_TABLE {/,/^}/p" ${nft_file} | nft -f -
+	fi
+	if ! nft list table ip $DOCKER_NFT_TABLE >/dev/null 2>&1; then
+		dc_log 3 "Unable to import table $DOCKER_NFT_TABLE, seeding nft configuration."
+		nft -f $DOCKER_SEED_NFT_DIR/$DOCKER_NFT_FILE
+	fi
 fi

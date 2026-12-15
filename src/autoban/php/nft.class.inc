@@ -164,11 +164,13 @@ class Nft {
 	}
 	/*--------------------------------------------------------------------------
 	Save NFT state to file. Rename the old state file by appending "~" to the
-	filename before saving the NFT state.
+	filename before saving the NFT state. Only save the autoban table. The
+	ruleset can hold other tables, such as the one Docker uses for its DNS,
+	which nft cannot load, so a state file holding them would not load at all.
 	@return mixed  state string or boolean false if unsuccessful
 	*/
 	public function save() {
-		$args = ['sub'=>'list ruleset', 'family'=>null, 'table'=>null];
+		$args = ['sub'=>'list table'];
 		$return = $this->exec($args);
 		if ($return === false) return false;
 		@rename($this->nft_statefile, $this->nft_statefile.'~');

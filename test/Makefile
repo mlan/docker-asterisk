@@ -69,6 +69,18 @@ PST_NFT   = /etc/nftables.d/autoban.nft
 PST_BAN   = 192.0.2.1
 PST_ENV  ?= $(NET_ENV) $(CAP_ENV) -v $(PST_VOL):/srv \
 --name $(PBX_NAME) --hostname $(PBX_NAME)
+WEB_TGT  ?= full
+WEB_DIR   = /usr/share/websms-test
+WEB_TO    = +15017122661
+WEB_FROM  = +12025550160
+WEB_POST  = --data-urlencode dst=$(WEB_FROM) --data-urlencode src=$(WEB_TO) \
+	--data-urlencode text=Hi
+WEB_ZSIG  = $$b = file_get_contents("/tmp/itsp.body"); \
+	echo base64_encode(hash_hmac("sha1", "/v1/sms/send/" . $$b . md5($$b), "secret"));
+WEB_ENV  ?= $(NET_ENV) --name $(PBX_NAME) --hostname $(PBX_NAME) \
+-e SYSLOG_LEVEL=8 \
+-v $(CURDIR)/config/itsp.php:$(SMS_ITSP):ro \
+-v $(CURDIR)/config/websms:$(WEB_DIR):ro
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -113,6 +125,21 @@ tst_ready = for c in $(1); do ($(call tst_wait,$$c)) || exit 1; done; \
 	| grep -q "Contact:  $$t/.* Avail " && { ok=1; break; }; sleep 1; done; \
 	[ -n "$$ok" ] || { echo "$$c: trunk $$t not available"; exit 1; }; \
 	done; done
+
+#
+# $(call web_conf,plain) -> use test/config/websms/plain.conf as websms.conf
+# in test-pbx, with @PROXY@ replaced by the address of test-pbx.
+# $(call web_resp,{"status":"success"}) -> have the mock ITSP respond with it.
+# $(call web_req,body,Body=Hi) -> check the body, uri or auth of the last
+# request received by the mock ITSP.
+# $(call web_log,text) -> check that the log of test-pbx holds text.
+#
+web_conf = docker exec $(PBX_NAME) sh -c \
+	'sed "s/@PROXY@/$$(hostname -i)/" $(WEB_DIR)/$(1).conf > $(CALL_ETC)/websms.conf'
+web_resp = printf '%s' '$(1)' | docker exec -i $(PBX_NAME) sh -c 'cat > /tmp/itsp.resp'
+web_req = got=$$(docker exec $(PBX_NAME) cat /tmp/itsp.$(1)); \
+	echo "ITSP received $(1): $$got"; [ "$$got" = "$(2)" ]
+web_log = docker logs $(PBX_NAME) 2>&1 | grep -qF "$(1)"
 
 #
 # $(call tst_rtp,test-pbx-a,50,0) -> poll test-pbx-a for the RTP statistics
@@ -177,7 +204,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10 11 12)
+test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10 11 12 13)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -651,14 +678,14 @@ test-up_13: test-up-net
 	#
 	#
 	#
-	# test (13) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
-	# needs internet access and is not part of test-all
+	# test (13) WebSMS options, $(WEB_TGT)
+	# websms posts SMS to the mock ITSP, running in the same container, and
+	# websmsd receives SMS, using the configurations in test/config/websms.
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	docker run -d $(WEB_ENV) $(TST_REPO):$(call bld_tag,$(WEB_TGT),$(TST_VER))
 
-test_13: test-up_13 test-wait_13 test-call_13 test-down_13
+test_13: test-up_13 test-wait_13 test-tx_13 test-rx_13 test-down_13
 	#
 	#
 	# test (13) success ☺
@@ -666,10 +693,98 @@ test_13: test-up_13 test-wait_13 test-call_13 test-down_13
 	#
 	#
 
-test-wait_13:
+test-tx_13:
+	docker exec -d $(PBX_NAME) php -S 0.0.0.0:8080 $(SMS_ITSP)
+	for i in $$(seq $(CALL_W8T)); do docker exec $(PBX_NAME) \
+	curl -so /dev/null http://localhost:8080 && break; sleep 1; done
+	# plain: credentials and static fields are added, keys are renamed, the
+	# leading + and 00 are removed, and non-BMP characters are replaced by
+	# U+FFFD. The response check passes, also for a nested key, and fails.
+	$(call web_conf,plain)
+	$(call web_resp,{"status":"success"})
+	docker exec $(PBX_NAME) websms $(WEB_TO) 00$(WEB_FROM:+%=%) "Hi 😀"
+	$(call web_req,uri,/sms)
+	$(call web_req,body,api_key=secret&api_user=user&dst=15017122661&src=12025550160&text=Hi+%EF%BF%BD&type=sms&ver=2)
+	$(call web_resp,{"data":{"status":"success"}})
+	docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	$(call web_resp,{"status":"error"})
+	! docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	$(call web_log,return did not match (status = error != success))
+	# basic: the index selects the path, the credentials are sent in the
+	# Authorization header, and a field is added if there are non-BMP characters
+	$(call web_conf,basic)
+	$(call web_resp,{"status":"success"})
+	docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) "Hi 😀" 2
+	$(call web_req,uri,/sms2)
+	$(call web_req,auth,Basic dXNlcjpzZWNyZXQ=)
+	$(call web_req,body,Body=Hi+%F0%9F%98%80&From=%2B12025550160&To=%2B15017122661&coding=8)
+	docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi 1
+	$(call web_req,uri,/sms1)
+	$(call web_req,body,Body=Hi&From=%2B12025550160&To=%2B15017122661)
+	# zadarma: the Authorization header holds the user and the signature of
+	# the path and the body
+	$(call web_conf,zadarma)
+	docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM) Hi
+	$(call web_req,uri,/v1/sms/send/)
+	sig=$$(docker exec $(PBX_NAME) php -r '$(WEB_ZSIG)'); \
+	$(call web_req,auth,user:$$sig)
+	# websms needs 3 or 4 arguments
+	! docker exec $(PBX_NAME) websms $(WEB_TO) $(WEB_FROM)
+	$(call web_log,We did not get exactly 3 or 4 arguments)
+
+test-rx_13:
+	# the path selects the acknowledgement, and an unknown path is refused
+	$(call web_conf,websmsd)
+	[ "$$(docker exec $(PBX_NAME) curl -s $(WEB_POST) http://localhost/hook/1)" = "ack 1" ]
+	$(call web_log,to ($(WEB_FROM)) from ($(WEB_TO)))
+	[ "$$(docker exec $(PBX_NAME) curl -s $(WEB_POST) http://localhost/hook/two)" = "ack 2" ]
+	[ -z "$$(docker exec $(PBX_NAME) curl -s $(WEB_POST) http://localhost/hook/3)" ]
+	$(call web_log,REQUEST_URI (/hook/3) is NOT allowed)
+	# fields can be JSON encoded
+	[ "$$(docker exec $(PBX_NAME) curl -s --data-urlencode \
+	'result={"dst":"$(WEB_FROM)","src":"$(WEB_TO)","text":"Hi"}' \
+	http://localhost/hook/1)" = "ack 1" ]
+	# a request missing fields or with no fields is not acknowledged
+	[ -z "$$(docker exec $(PBX_NAME) curl -s -d text=Hi http://localhost/hook/1)" ]
+	$(call web_log,Did not get all required POST data)
+	[ -z "$$(docker exec $(PBX_NAME) curl -s http://localhost/hook/1)" ]
+	$(call web_log,No POST header data)
+	# behind a proxy, the address in the proxy header must be listed
+	ip=$$(docker exec $(PBX_NAME) hostname -i); \
+	[ -z "$$(docker exec $(PBX_NAME) curl -s $(WEB_POST) http://$$ip/hook/1)" ] && \
+	[ "$$(docker exec $(PBX_NAME) curl -s -H 'X-Forwarded-For: 192.0.2.7' \
+	$(WEB_POST) http://$$ip/hook/1)" = "ack 1" ] && \
+	[ -z "$$(docker exec $(PBX_NAME) curl -s -H 'X-Forwarded-For: 198.51.100.1' \
+	$(WEB_POST) http://$$ip/hook/1)" ]
+	$(call web_log,but there is no header (HTTP_X_FORWARDED_FOR))
+	$(call web_log,REMOTE_ADDR (198.51.100.1) is NOT allowed)
+	# echo requests are answered
+	$(call web_conf,echo)
+	[ "$$(docker exec $(PBX_NAME) curl -s 'http://localhost/hook?echo=abc123')" = "abc123" ]
+
+test-up_14: test-up-net
+	#
+	#
+	#
+	# test (14) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_14: test-up_14 test-wait_14 test-call_14 test-down_14
+	#
+	#
+	# test (14) success ☺
+	#
+	#
+	#
+
+test-wait_14:
 	$(call tst_wait,$(CALL_A))
 
-test-call_13:
+test-call_14:
 	#
 	# pbx-a calls the echo service with a tone. The echoed packets must be
 	# received and be about as many as those sent.
@@ -678,7 +793,7 @@ test-call_13:
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_13:
+test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_14:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 test-ping_%: test-version_%

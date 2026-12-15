@@ -537,8 +537,10 @@ test-cli_11:
 	docker exec $(CALL_B) autoban del all = 192.0.2.2
 	$(call tst_ab,blacklist,)
 	$(call tst_ab,whitelist,192.0.2.1)
-	# an invalid address is not added
-	docker exec $(CALL_B) autoban add blacklist = 192.0.2.999
+	# an invalid address is reported and skipped, while valid ones are added
+	! docker exec $(CALL_B) autoban add blacklist = 192.0.2.4 192.0.2.999
+	$(call tst_ab,blacklist,192.0.2.4)
+	docker exec $(CALL_B) autoban del blacklist = 192.0.2.4
 	$(call tst_ab,blacklist,)
 	# a jailed address is released after the jail time, but stays on parole
 	docker exec $(CALL_B) autoban add jail parole = 192.0.2.3

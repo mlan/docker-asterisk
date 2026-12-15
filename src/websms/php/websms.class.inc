@@ -249,12 +249,13 @@ class Websms {
 		return $remt_addr;
 	}
 	/*--------------------------------------------------------------------------
-	Compare each uri (comma separated) with the REQUEST_URI
+	Compare each uri (comma separated) with the path of the REQUEST_URI, that
+	is, without any query string, such as that of echo requests.
 	@param string $csv_uris        uris to test eg, /index.htm,/index.html
 	@return Boolean true if $saddr is permitted otherwise false
 	*/
 	private function match_uri($csv_uris) {
-		$request_uri = $_SERVER['REQUEST_URI'];
+		$request_uri = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 		$match_uris = explode(',',$csv_uris);
 		foreach ($match_uris as $match_uri) {
 			if(strcmp($match_uri,$request_uri) === 0) return true;

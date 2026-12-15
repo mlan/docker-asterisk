@@ -775,9 +775,10 @@ test-rx_13:
 	$(WEB_POST) http://$$ip/hook/1)" ]
 	$(call web_log,but there is no header (HTTP_X_FORWARDED_FOR))
 	$(call web_log,REMOTE_ADDR (198.51.100.1) is NOT allowed)
-	# echo requests are answered
+	# echo requests are answered on the listed path, but not on others
 	$(call web_conf,echo)
 	[ "$$(docker exec $(PBX_NAME) curl -s 'http://localhost/hook?echo=abc123')" = "abc123" ]
+	[ -z "$$(docker exec $(PBX_NAME) curl -s 'http://localhost/other?echo=abc123')" ]
 
 test-up_14: test-up-net
 	#

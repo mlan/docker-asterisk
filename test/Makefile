@@ -65,6 +65,8 @@ PST_TGT  ?= full
 PST_VOL  ?= $(TST_NAME)-srv
 PST_MARK  = ; test (12) marker
 PST_CERT  = /etc/ssl/asterisk/cert.pem
+PST_NFT   = /etc/nftables.d/autoban.nft
+PST_BAN   = 192.0.2.1
 PST_ENV  ?= $(NET_ENV) $(CAP_ENV) -v $(PST_VOL):/srv \
 --name $(PBX_NAME) --hostname $(PBX_NAME)
 ECHO_TGT ?= full
@@ -573,7 +575,7 @@ test-up_12: test-up-net
 	-e TLS_KEYBITS=3072 -e TLS_CERTDAYS=60 \
 	$(TST_REPO):$(call bld_tag,$(PST_TGT),$(TST_VER))
 
-test_12: test-up_12 test-wait_12 test-env_12 test-reuse_12 test-down_12
+test_12: test-up_12 test-wait_12 test-env_12 test-reuse_12 test-nft_12 test-down_12
 	#
 	#
 	# test (12) success ☺
@@ -600,7 +602,8 @@ test-env_12:
 	| grep -q "Public-Key: (3072 bit)"
 	docker exec $(PBX_NAME) openssl x509 -in $(PST_CERT) -noout -checkend $$((59 * 86400))
 	! docker exec $(PBX_NAME) openssl x509 -in $(PST_CERT) -noout -checkend $$((61 * 86400))
-	# change the configuration, and note the certificate
+	# change the configuration and the AutoBan state, and note the certificate
+	docker exec $(PBX_NAME) autoban add blacklist = $(PST_BAN)
 	docker exec $(PBX_NAME) sh -c 'echo "$(PST_MARK)" >> /etc/asterisk/extensions_local.conf'
 	docker exec $(PBX_NAME) sh -c 'openssl x509 -in $(PST_CERT) -noout -fingerprint > /srv/test-cert'
 
@@ -619,7 +622,26 @@ test-reuse_12:
 	# the defaults apply: syslogd level 4, and websmsd is disabled
 	docker exec $(PBX_NAME) ps -o args | grep -q "syslogd -nO- -l4 "
 	docker exec $(PBX_NAME) sv status /etc/service/websmsd | grep -q "^down:"
-	@echo "$(PBX_NAME) kept its configuration and certificate on $(PST_VOL)"
+	# the AutoBan state is restored, so the address is still blacklisted, and
+	# the state file holds only the autoban table
+	[ "$$(docker exec $(PBX_NAME) autoban list blacklist)" = "$(PST_BAN)" ]
+	docker exec $(PBX_NAME) nft list chain ip autoban incoming | grep -q "@blacklist drop"
+	[ "$$(docker exec $(PBX_NAME) grep "^table" $(PST_NFT))" = "table ip autoban {" ]
+	@echo "$(PBX_NAME) kept its configuration, certificate and AutoBan state on $(PST_VOL)"
+
+test-nft_12:
+	# an AutoBan state file saved by earlier versions holds the whole ruleset,
+	# including the table docker uses for its DNS, which nft cannot load
+	docker exec $(PBX_NAME) sh -c 'nft --stateless list ruleset > $(PST_NFT)'
+	docker exec $(PBX_NAME) grep -q "^table ip nat" $(PST_NFT)
+	docker rm -f $(PBX_NAME) >/dev/null
+	docker run -d $(PST_ENV) $(TST_REPO):$(call bld_tag,$(PST_TGT),$(TST_VER))
+	$(call tst_wait,$(PBX_NAME))
+	# only the autoban table is loaded from it, so the state is restored
+	docker logs $(PBX_NAME) 2>&1 | grep -q "importing only table autoban"
+	[ "$$(docker exec $(PBX_NAME) autoban list blacklist)" = "$(PST_BAN)" ]
+	docker exec $(PBX_NAME) nft list chain ip autoban incoming | grep -q "@blacklist drop"
+	@echo "$(PBX_NAME) restored the AutoBan state from a state file of an earlier version"
 
 test-down_12:
 	docker rm -fv $(PBX_NAME) 2>/dev/null || true

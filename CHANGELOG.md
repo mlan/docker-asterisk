@@ -28,6 +28,7 @@
 - [build](Dockerfile) Now builds for any platform with an `alpine` base image. The new stage `codecs` selects the G.723.1 and G.729 binaries matching the target platform. Binaries only exist for x86, so only `amd64` images include these codecs.
 - [build](Makefile) New variables `BLD_PLAT` (default `linux/amd64`) and `BLD_PLATS`, and new targets `build-plats`, building for all platforms in `BLD_PLATS`, and `binfmt`, registering QEMU emulation on the host.
 - [build](Makefile) Codec binaries are now downloaded under their original names and verified against the published `MD5SUM`. `sub/codecs/module` is no longer used.
+- [test](test/Makefile) Tests (5) to (10) now also qualify the trunk of each other container until it is available, once all have booted. A contact that could not be resolved at startup stays unavailable until the next qualify, a minute later, so calls to it failed, making test (5) fail on some runs.
 
 # 1.1.14
 

@@ -90,16 +90,27 @@ tst_wait = for i in $$(seq $(TST_W8T)); do \
 
 #
 # $(call tst_ready,test-pbx-a test-pbx-b) -> wait until Asterisk in each
-# container is fully booted, then reload the PJSIP wizard in each. Asterisk
-# resolves the host names in remote_hosts only when loading the configuration,
-# so a container started before another, e.g., pbx-a before pbx-b, would not
-# identify calls from it. The touch makes the reload include unchanged files.
+# container is fully booted, then reload the PJSIP wizard in each, and qualify
+# the trunk of each other container, e.g., pbx-b on test-pbx-a, until it is
+# available. A container started before another, e.g., pbx-a before pbx-b,
+# cannot resolve its name at startup, so it would neither identify calls from
+# it, since Asterisk resolves the host names in remote_hosts only when loading
+# the configuration, nor call it, since its contact stays unavailable until the
+# next qualify. The touch makes the reload include unchanged files.
 #
 tst_ready = for c in $(1); do ($(call tst_wait,$$c)) || exit 1; done; \
 	for c in $(1); do \
 	docker exec $$c sh -c "touch $(CALL_ETC)/pjsip*.conf" \
 	&& docker exec $$c asterisk -x "module reload res_pjsip_config_wizard.so" \
-	>/dev/null || exit 1; done
+	>/dev/null || exit 1; \
+	for o in $(1); do t=$${o\#$(TST_NAME)-}; [ $$o = $$c ] && continue; \
+	docker exec $$c asterisk -x "pjsip show aor $$t" | grep -q "Contact:  $$t/" \
+	|| continue; \
+	docker exec $$c asterisk -x "pjsip qualify $$t" >/dev/null; ok=; \
+	for i in $$(seq $(CALL_W8T)); do docker exec $$c asterisk -x "pjsip show aor $$t" \
+	| grep -q "Contact:  $$t/.* Avail " && { ok=1; break; }; sleep 1; done; \
+	[ -n "$$ok" ] || { echo "$$c: trunk $$t not available"; exit 1; }; \
+	done; done
 
 #
 # $(call tst_rtp,test-pbx-a,50,0) -> poll test-pbx-a for the RTP statistics

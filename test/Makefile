@@ -777,6 +777,20 @@ test-tx_13:
 	$(call web_log,return did not match (/^OK/))
 
 test-rx_13:
+	# with no [astqueue] section, echo requests are answered and SMS are
+	# queued to the contexts of PrivateDial
+	$(call web_conf,noqueue)
+	[ "$$(docker exec $(PBX_NAME) curl -s 'http://localhost/hook?echo=abc123')" = "abc123" ]
+	[ "$$(docker exec $(PBX_NAME) curl -s --data-urlencode To=$(WEB_FROM) \
+	--data-urlencode From=$(WEB_TO) --data-urlencode Body=Hi http://localhost/hook)" = "ack" ]
+	for i in $$(seq $(CALL_W8T)); do \
+	$(call web_log,Call completed to Local/$(WEB_FROM)@dp_entry_answer) && exit 0; \
+	sleep 1; done; exit 1
+	# a configuration that cannot be parsed is reported, and the request answered
+	$(call web_conf,syntax)
+	[ "$$(docker exec $(PBX_NAME) curl -s -o /dev/null -w '%{http_code}' \
+	'http://localhost/hook?echo=abc123')" = "200" ]
+	$(call web_log,Unable to parse (/etc/asterisk/websms.conf))
 	# zadarma: requests with a valid signature are accepted, others refused,
 	# while echo requests, which have no signature, are answered
 	$(call web_conf,zadarma-in)

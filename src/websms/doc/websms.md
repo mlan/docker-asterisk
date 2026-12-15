@@ -148,7 +148,7 @@ Some APIs expect a specific response when sending an HTTP request to know that t
 
 ### Call queue contexts
 
-When using the PrivateDial dial-plan (extensions.conf), which has integrated the WebSMS service, the proper contexts are:
+When using the PrivateDial dial-plan (extensions.conf), which has integrated the WebSMS service, the proper contexts are the following, which are also the defaults:
 
 ```ini
 [astqueue]
@@ -189,8 +189,8 @@ One difference is that the strings, "yes", "no", "true", "false", "on", "off", "
 | [websmsd]  | resp_ack []     |                              | string  | Report success like this, e.g., "<Response></Response>".     |
 | [websmsd]  | url_path []     |                              | string  | If defined, only listed URL paths are allowed, e.g., /,/mywebhook/1. URIs must start with a "/". |
 | [astqueue] | archive         | no                           | string  | Use "yes" to save call file to /var/spool/asterisk/outgoing_done |
-| [astqueue] | channel_context | default                      | string  | Dialplan context to answer the call, i.e., set up the channel. |
-| [astqueue] | context         | default                      | string  | Dialplan context to handle the SMS.                          |
+| [astqueue] | channel_context | dp_entry_answer              | string  | Dialplan context to answer the call, i.e., set up the channel. |
+| [astqueue] | context         | dp_entry_text_in             | string  | Dialplan context to handle the SMS.                          |
 | [astqueue] | maxretries      | 0                            | integer | Number of retries before failing. 0 = don't retry if fails.  |
 | [astqueue] | message_encode  | rfc3986                      | string  | Only a single line is allowed in call files, so the message is URL-encoded. |
 | [astqueue] | outgoingdir     | /var/spool/asterisk/outgoing | string  | Directory where Asterisk picks up call files.                |

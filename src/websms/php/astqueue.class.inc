@@ -26,8 +26,8 @@ class Astqueue {
 		'maxretries'      => 0,
 		'retrytime'       => 300,
 		'archive'         => 'no',
-		'channel_context' => 'default',
-		'context'         => 'default',
+		'channel_context' => 'dp_entry_answer',
+		'context'         => 'dp_entry_text_in',
 		'priority'        => 1,
 		'message_encode'  => 'rfc3986',
 		];
@@ -60,8 +60,13 @@ class Astqueue {
 		$this->config['astqueue'] = self::DEFAULT_CONF_VALS;
 		if (file_exists($config) === true) {
 			$config_ini = parse_ini_file($config,true);
-			$this->config['astqueue'] = array_merge($this->config['astqueue'],
-				$config_ini['astqueue']);
+			if ($config_ini === false) {
+				trigger_error(sprintf("Unable to parse (%s), using defaults",
+					$config), E_USER_WARNING);
+			} elseif (!empty($config_ini['astqueue'])) {
+				$this->config['astqueue'] = array_merge($this->config['astqueue'],
+					$config_ini['astqueue']);
+			}
 		}
 		foreach ($optconfig as $var => $val) {
 			$this->config['astqueue'][$var] = $val;

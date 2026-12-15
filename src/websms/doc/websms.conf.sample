@@ -43,7 +43,7 @@
 ;maxretries      = 0       ;number of retries before failing. 0 = don't retry if fails
 ;retrytime       = 300     ;how many seconds to wait before retry
 ;archive         = "no"    ;"yes" = save call file to /var/spool/asterisk/outgoing_done
-;channel_context = default ;dialplan context to answer the call, ie set up the channel
-;context         = default ;dialplan context to handle the sms
+;channel_context = dp_entry_answer ;dialplan context to answer the call, ie set up the channel
+;context         = dp_entry_text_in ;dialplan context to handle the sms
 ;priority        = 1       ;dialplan priority to handle the sms
 ;message_encode  = rfc3986 ;only single line allowed in call file so url-encoding message

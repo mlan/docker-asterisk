@@ -54,45 +54,54 @@ require_once 'autoban.class.inc';
 $ban = new Autoban();
 
 /*--------------------------------------------------------------------------
-Add elements $addr to NFT set $set
+Add elements $addr to NFT set $set. Invalid addresses are reported and
+skipped, so that the valid ones are still added.
 @param  array of strings $args eg ["blacklist", "=", "77.247.110.24", "jail"]
-@return boolean false if unable to add element else true
+@return boolean false if unable to add any element else true
 */
 function add($args) {
 	global $ban;
+	$success = true;
 	parse($args,$dargs,$sargs,'blacklist');
+	$assume_ssets = array_intersect($sargs,Autoban::NFT_SETS);
+	$assume_saddrs = array_diff($sargs,Autoban::NFT_SETS);
+	$valid_saddrs = array_filter($assume_saddrs, [$ban, 'is_addr']);
+	if (count($valid_saddrs) !== count($assume_saddrs)) $success = false;
 	foreach ($dargs as $dset) {
 		$timeout = $ban->configtime($dset);
-		$assume_ssets = array_intersect($sargs,Autoban::NFT_SETS);
-		$assume_saddrs = array_diff($sargs,Autoban::NFT_SETS);
 		foreach ($assume_ssets as $sset) {
 			$saddrs = array_keys($ban->list($sset));
-			$ban->add_addrs($dset, $saddrs, $timeout);
+			if ($ban->add_addrs($dset, $saddrs, $timeout) === false)
+				$success = false;
 		}
-		$ban->add_addrs($dset, $assume_saddrs, $timeout, true);
+		if ($ban->add_addrs($dset, $valid_saddrs, $timeout) === false)
+			$success = false;
 	}
-	$ban->save();
+	if ($ban->save() === false) $success = false;
+	return $success;
 }
 
 /*--------------------------------------------------------------------------
 Delete elements $args from NFT sets $sets
 @param  array of strings $args eg ["blacklist", "=", "77.247.110.24", "jail"]
-@return boolean false if unable to delete element else true
+@return boolean false if unable to delete any element else true
 */
 function del($args) {
 	global $ban;
+	$success = true;
 	parse($args,$dargs,$sargs,'all');
 	if (array_search('all', $dargs) !== false) $dargs = Autoban::NFT_SETS;
 	foreach ($dargs as $dset) {
 		$assume_ssets = array_intersect($sargs,Autoban::NFT_SETS);
 		foreach ($assume_ssets as $sset) {
 			$saddrs = array_keys($ban->list($sset));
-			$ban->del_addrs($dset, $saddrs);
+			if ($ban->del_addrs($dset, $saddrs) === false) $success = false;
 		}
 		$assume_saddrs = array_diff($sargs,Autoban::NFT_SETS);
-		$ban->del_addrs($dset, $assume_saddrs);
+		if ($ban->del_addrs($dset, $assume_saddrs) === false) $success = false;
 	}
-	$ban->save();
+	if ($ban->save() === false) $success = false;
+	return $success;
 }
 
 /*--------------------------------------------------------------------------
@@ -152,12 +161,12 @@ unset($argv[0],$argv[1]);
 switch (@$subcmd) {
 	case 'add':
 	case 'a':
-		add(@$argv);
+		if (!add(@$argv)) exit(1);
 		break;
 	case 'delete':
 	case 'del':
 	case 'd':
-		del(@$argv);
+		if (!del(@$argv)) exit(1);
 		break;
 	case 'list':
 	case 'ls':

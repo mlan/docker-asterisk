@@ -81,6 +81,17 @@ WEB_ENV  ?= $(NET_ENV) --name $(PBX_NAME) --hostname $(PBX_NAME) \
 -e SYSLOG_LEVEL=8 \
 -v $(CURDIR)/config/itsp.php:$(SMS_ITSP):ro \
 -v $(CURDIR)/config/websms:$(WEB_DIR):ro
+ACME_TGT ?= full
+ACME_VOL ?= $(TST_NAME)-acme
+ACME_HOST = $(PBX_FQDN)
+ACME_GEN  = /usr/local/bin/acme-json.sh
+ACME_JSON = /acme/acme.json $(ACME_HOST) $(PBX_DOM)
+ACME_DIR  = /etc/ssl/acme
+ACME_KEY  = /etc/ssl/asterisk/priv_key.pem
+ACME_FP   = openssl x509 -noout -fingerprint
+ACME_SRV  = openssl s_client -connect localhost:5061 </dev/null 2>/dev/null
+ACME_ENV ?= $(NET_ENV) -v $(ACME_VOL):/acme \
+-v $(CURDIR)/config/acme-json.sh:$(ACME_GEN):ro
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -140,6 +151,12 @@ web_resp = printf '%s' '$(1)' | docker exec -i $(PBX_NAME) sh -c 'cat > /tmp/its
 web_req = got=$$(docker exec $(PBX_NAME) cat /tmp/itsp.$(1)); \
 	echo "ITSP received $(1): $$got"; [ "$$got" = "$(2)" ]
 web_log = docker logs $(PBX_NAME) 2>&1 | grep -qF "$(1)"
+
+#
+# $(call acme_subj,pbx.example.com) -> check the subject of the certificate
+# served by the TLS transport of test-pbx.
+#
+acme_subj = docker exec $(PBX_NAME) sh -c '$(ACME_SRV)' | grep -qx "subject=CN=$(1)"
 
 #
 # $(call tst_rtp,test-pbx-a,50,0) -> poll test-pbx-a for the RTP statistics
@@ -204,7 +221,7 @@ variables:
 ps:
 	docker ps -a
 
-test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10 11 12 13)
+test-all: $(addprefix test_,1 2 3 4 5 6 7 8 9 10 11 12 13 14)
 	${MAKE} test-down
 
 test_%: test-up_% test-wait_% test-logs_% test-autoban_% test-ping_% test-down_%
@@ -766,14 +783,22 @@ test-up_14: test-up-net
 	#
 	#
 	#
-	# test (14) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
-	# needs internet access and is not part of test-all
+	# test (14) ACME certificates, $(ACME_TGT)
+	# An acme.json file, holding self-signed certificates for the host and the
+	# domain, is placed on the volume $(ACME_VOL) at /acme. Containers with
+	# different host names use the matching certificate.
 	#
 	#
-	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
-	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+	docker rm -fv $(PBX_NAME) 2>/dev/null || true
+	docker volume rm -f $(ACME_VOL) >/dev/null 2>&1 || true
+	docker volume create $(ACME_VOL) >/dev/null
+	docker run --rm $(ACME_ENV) --entrypoint sh \
+	$(TST_REPO):$(call bld_tag,$(ACME_TGT),$(TST_VER)) $(ACME_GEN) $(ACME_JSON)
+	docker run -d $(ACME_ENV) --name $(PBX_NAME) --hostname $(ACME_HOST) \
+	$(TST_REPO):$(call bld_tag,$(ACME_TGT),$(TST_VER))
 
-test_14: test-up_14 test-wait_14 test-call_14 test-down_14
+test_14: test-up_14 test-wait_14 test-host_14 test-renew_14 test-domain_14 \
+	test-self_14 test-down_14
 	#
 	#
 	# test (14) success ☺
@@ -781,10 +806,75 @@ test_14: test-up_14 test-wait_14 test-call_14 test-down_14
 	#
 	#
 
-test-wait_14:
+test-host_14:
+	# the certificates are extracted, and the one of the host is used by TLS
+	docker exec $(PBX_NAME) test -s $(ACME_DIR)/private/letsencrypt.key
+	[ "$$(docker exec $(PBX_NAME) readlink $(PST_CERT))" = "$(ACME_DIR)/certs/$(ACME_HOST).crt" ]
+	[ "$$(docker exec $(PBX_NAME) readlink $(ACME_KEY))" = "$(ACME_DIR)/private/$(ACME_HOST).key" ]
+	$(call acme_subj,$(ACME_HOST))
+
+test-renew_14:
+	# when acme.json changes, the certificates are extracted again and
+	# Asterisk is restarted, by ACME_POSTHOOK, so that TLS uses the new one
+	old=$$(docker exec $(PBX_NAME) $(ACME_FP) -in $(PST_CERT)); \
+	pid=$$(docker exec $(PBX_NAME) pidof asterisk); \
+	docker exec $(PBX_NAME) sh $(ACME_GEN) $(ACME_JSON) || exit 1; \
+	for i in $$(seq $(CALL_W8T)); do \
+	new=$$(docker exec $(PBX_NAME) $(ACME_FP) -in $(PST_CERT)); \
+	npid=$$(docker exec $(PBX_NAME) pidof asterisk); \
+	[ "$$new" != "$$old" ] && [ -n "$$npid" ] && [ "$$npid" != "$$pid" ] && break; \
+	sleep 1; done; \
+	echo "certificate $$old -> $$new, asterisk pid $$pid -> $$npid"; \
+	[ "$$new" != "$$old" ] && [ "$$npid" != "$$pid" ]
+	$(call tst_wait,$(PBX_NAME))
+	[ "$$(docker exec $(PBX_NAME) sh -c '$(ACME_SRV) | $(ACME_FP)')" \
+	= "$$(docker exec $(PBX_NAME) $(ACME_FP) -in $(PST_CERT))" ]
+
+test-domain_14:
+	# with no certificate for the host, the one of the domain is used
+	docker rm -f $(PBX_NAME) >/dev/null
+	docker run -d $(ACME_ENV) --name $(PBX_NAME) --hostname sip.$(PBX_DOM) \
+	$(TST_REPO):$(call bld_tag,$(ACME_TGT),$(TST_VER))
+	$(call tst_wait,$(PBX_NAME))
+	[ "$$(docker exec $(PBX_NAME) readlink $(PST_CERT))" = "$(ACME_DIR)/certs/$(PBX_DOM).crt" ]
+	$(call acme_subj,$(PBX_DOM))
+
+test-self_14:
+	# with no certificate for the host or the domain, a self-signed one is used
+	docker rm -f $(PBX_NAME) >/dev/null
+	docker run -d $(ACME_ENV) --name $(PBX_NAME) --hostname sip.example.org \
+	$(TST_REPO):$(call bld_tag,$(ACME_TGT),$(TST_VER))
+	$(call tst_wait,$(PBX_NAME))
+	! docker exec $(PBX_NAME) test -L $(PST_CERT)
+	$(call acme_subj,sip.example.org)
+
+test-down_14:
+	docker rm -fv $(PBX_NAME) 2>/dev/null || true
+	docker volume rm -f $(ACME_VOL) >/dev/null 2>&1 || true
+
+test-up_15: test-up-net
+	#
+	#
+	#
+	# test (15) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	# needs internet access and is not part of test-all
+	#
+	#
+	docker run -d $(CALL_ENV) --name $(CALL_A) --hostname $(CALL_A) \
+	$(TST_REPO):$(call bld_tag,$(ECHO_TGT),$(TST_VER))
+
+test_15: test-up_15 test-wait_15 test-call_15 test-down_15
+	#
+	#
+	# test (15) success ☺
+	#
+	#
+	#
+
+test-wait_15:
 	$(call tst_wait,$(CALL_A))
 
-test-call_14:
+test-call_15:
 	#
 	# pbx-a calls the echo service with a tone. The echoed packets must be
 	# received and be about as many as those sent.
@@ -793,7 +883,7 @@ test-call_14:
 	"channel originate PJSIP/$(ECHO_EXT)@sip2sip extension s@test_echo"
 	$(call tst_rtp,$(CALL_A),$(ECHO_MIN),$(ECHO_PCT))
 
-test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_14:
+test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_15:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
 test-ping_%: test-version_%
@@ -819,7 +909,7 @@ test-wait_%:
 test-up-net:
 	docker network create $(NET_NAME) 2>/dev/null || true
 
-test-down: test-down_0 test-down_5 test-down_12 test-down-net
+test-down: test-down_0 test-down_5 test-down_12 test-down_14 test-down-net
 
 test-down_%:
 	docker rm -fv $(PBX_NAME) 2>/dev/null || true

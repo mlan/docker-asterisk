@@ -298,6 +298,7 @@ test-up_6: test-up-net
 	#
 	#
 	# test (6) autoban jails repeated failed logins, $(BAN_TGT)
+	#
 	# autoban should jail pbx-c after repeated failed logins to pbx-b, while
 	# pbx-a, the control, can still call pbx-b with audio
 	#
@@ -356,6 +357,7 @@ test-up_7: test-up-net
 	#
 	#
 	# test (7) WebSMS, incoming and outgoing SMS, $(SMS_TGT)
+	#
 	# pbx-b is the PBX, whereas pbx-c is both the phone of john.doe
 	# and the mock ITSP. The numbers must match those in test/config.
 	#
@@ -405,6 +407,7 @@ test-up_8: test-up-net
 	#
 	#
 	# test (8) PrivateDial call routing, internal, outgoing and incoming calls, $(ROUTE_TGT)
+	#
 	# pbx-b is the PBX, pbx-c holds the phones of john.doe and jane.doe
 	# and pbx-a is the ITSP. The numbers must match those in test/config.
 	#
@@ -451,6 +454,7 @@ test-up_9: test-up-net
 	#
 	#
 	# test (9) PrivateDial voice mail by email, $(VM_TGT)
+	#
 	# pbx-a, the ITSP, calls jim.doe on pbx-b, whose phone on pbx-c is busy,
 	# so pbx-b records a voice message and emails it to the mock SMTP server
 	# on pbx-c. The numbers must match those in test/config.
@@ -500,6 +504,7 @@ test-up_10: test-up-net
 	#
 	#
 	# test (10) SIP call using TLS signaling and SDES-SRTP media, $(TLS_TGT)
+	#
 	# pbx-c calls pbx-b using TLS. Both require SRTP, so the call only has audio
 	# if SRTP is negotiated.
 	#
@@ -551,6 +556,7 @@ test-up_11: test-up-net
 	#
 	#
 	# test (11) AutoBan command line and state, $(AB_TGT)
+	#
 	# autoban adds and deletes addresses in the NFT sets of pbx-b, which drop
 	# or accept the packets of the client pbx-c accordingly, and keeps them
 	# across a restart. The jail time is $(AB_JAIL)s, see test/config/autoban.conf.
@@ -614,6 +620,7 @@ test-up_12: test-up-net
 	#
 	#
 	# test (12) persistent storage and environment variables, $(PST_TGT)
+	#
 	# A container, using the volume $(PST_VOL) at /srv, seeds the configuration
 	# and applies the environment variables. The configuration is changed, and
 	# the container is replaced by a new one using the volume.
@@ -703,6 +710,7 @@ test-up_13: test-up-net
 	#
 	#
 	# test (13) WebSMS options, $(WEB_TGT)
+	#
 	# websms posts SMS to the mock ITSP, running in the same container, and
 	# websmsd receives SMS, using the configurations in test/config/websms.
 	#
@@ -844,6 +852,7 @@ test-up_14: test-up-net
 	#
 	#
 	# test (14) ACME certificates, $(ACME_TGT)
+	#
 	# An acme.json file, holding self-signed certificates for the host and the
 	# domain, is placed on the volume $(ACME_VOL) at /acme. Containers with
 	# different host names use the matching certificate.
@@ -917,6 +926,7 @@ test-up_15: test-up-net
 	#
 	#
 	# test (15) SIP echo call to sip:$(ECHO_EXT)@sip2sip.info from $(ECHO_TGT)
+	#
 	# needs internet access and is not part of test-all
 	#
 	#
@@ -946,19 +956,24 @@ test-call_15:
 test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_15:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
-#
-# test-plats: for each platform in PLT_LIST, start the $(PLT_TGT) image of that
-# platform, which must already exist locally, e.g., built by make build-plats.
-# Checks that it is of the right architecture, that Asterisk boots and loads at
-# least PLT_MIN modules, that AutoBan sets up its nftables table and that the
-# G.729 codec is included on amd64 only. Other platforms than the host's run
-# using QEMU emulation, so booting is slower, see PLT_W8T. The emulation does
-# not support the netlink sockets used by nft, so AutoBan cannot set up its
-# table there, and that is checked on the host's platform only. Under QEMU 8.2
-# emulation of s390x, Asterisk never boots and keeps a CPU busy, so s390x is not
-# in PLT_LIST by default. To test it anyway: make test-plats PLT_LIST=s390x.
-#
 test-plats:
+	#
+	#
+	#
+	# test (plats)
+	#
+	# For each platform in PLT_LIST, start the $(PLT_TGT) image of that
+	# platform, which must already exist locally, e.g., built by make build-plats.
+	# Checks that it is of the right architecture, that Asterisk boots and loads at
+	# least PLT_MIN modules, that AutoBan sets up its nftables table and that the
+	# G.729 codec is included on amd64 only. Other platforms than the host's run
+	# using QEMU emulation, so booting is slower, see PLT_W8T. The emulation does
+	# not support the netlink sockets used by nft, so AutoBan cannot set up its
+	# table there, and that is checked on the host's platform only. Under QEMU 8.2
+	# emulation of s390x, Asterisk never boots and keeps a CPU busy, so s390x is not
+	# in PLT_LIST by default. To test it anyway: make test-plats PLT_LIST=s390x.
+	#
+	#
 	for p in $(PLT_LIST); do \
 	case $$p in amd64) a=x86_64;; arm64) a=aarch64;; arm/v7) a=armv7;; \
 	arm/v6) a=armhf;; *) a=$$p;; esac; \

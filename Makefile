@@ -7,7 +7,7 @@
 
 BLD_ARG  ?= --build-arg DIST=alpine --build-arg REL=3.25 --build-arg PHP_VER=php85
 BLD_PLAT ?= linux/amd64
-BLD_PLATS?= linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6,linux/ppc64le,linux/riscv64,linux/s390x
+BLD_PLATS?= linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6,linux/ppc64le,linux/riscv64
 BLD_ARC  ?= --platform=$(BLD_PLAT)
 BLD_REPO ?= mlan/asterisk
 BLD_VER  ?= latest

@@ -25,7 +25,7 @@ This (unofficial) repository provides a dockerized Asterisk PBX.
 - Health check
 - Logs directed to the docker daemon with configurable level
 - Multi-stage build providing the images `mini`, `base`, `full` and `xtra`
-- [Multi-platform build](#multi-platform-build) for `amd64`, `arm64`, `arm/v7`, `arm/v6`, `ppc64le`, `riscv64` and `s390x`
+- [Multi-platform build](#multi-platform-build) for `amd64`, `arm64`, `arm/v7`, `arm/v6`, `ppc64le` and `riscv64`
 
 ## Tags
 

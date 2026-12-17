@@ -4,6 +4,7 @@
 - [build](Makefile) New variables `BLD_PLAT` (default `linux/amd64`) and `BLD_PLATS`, and new targets `build-plats`, building for all platforms in `BLD_PLATS`, and `binfmt`, registering QEMU emulation on the host.
 - [build](Makefile) Target `build-plats` now first checks, using the new target `check-plats`, that the builder supports all platforms in `BLD_PLATS`, and stops with a message if QEMU emulation is missing. The README now describes registering emulation persistently by installing `qemu-user-static`.
 - [test](test/Makefile) Added target `test-plats`, which starts the `full` image of each platform in `PLT_LIST` and verifies its architecture, that Asterisk boots and loads its modules, and that the G.729 codec is included on `amd64` only. All platforms but `linux/s390x` pass under QEMU emulation; there Asterisk does not boot, so exluding it.
+- [build](.github/workflows/testimage.yml) Upgrade to `actions/checkout@v7`.
 
 # 1.1.15
 

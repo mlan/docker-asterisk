@@ -94,6 +94,11 @@ ACME_FP   = openssl x509 -noout -fingerprint
 ACME_SRV  = openssl s_client -connect localhost:5061 </dev/null 2>/dev/null
 ACME_ENV ?= $(NET_ENV) -v $(ACME_VOL):/acme \
 -v $(CURDIR)/config/acme-json.sh:$(ACME_GEN):ro
+PLT_TGT  ?= full
+PLT_LIST ?= amd64 arm64 arm/v7 arm/v6 ppc64le riscv64
+PLT_W8T  ?= 180
+PLT_MIN  ?= 200
+PLT_NAME ?= $(TST_NAME)-plat
 ECHO_TGT ?= full
 ECHO_EXT ?= 4444
 ECHO_MIN ?= 100
@@ -941,6 +946,48 @@ test-call_15:
 test-down_5 test-down_6 test-down_7 test-down_8 test-down_9 test-down_10 test-down_11 test-down_15:
 	docker rm -fv $(CALL_A) $(CALL_B) $(CALL_C) 2>/dev/null || true
 
+#
+# test-plats: for each platform in PLT_LIST, start the $(PLT_TGT) image of that
+# platform, which must already exist locally, e.g., built by make build-plats.
+# Checks that it is of the right architecture, that Asterisk boots and loads at
+# least PLT_MIN modules, that AutoBan sets up its nftables table and that the
+# G.729 codec is included on amd64 only. Other platforms than the host's run
+# using QEMU emulation, so booting is slower, see PLT_W8T. The emulation does
+# not support the netlink sockets used by nft, so AutoBan cannot set up its
+# table there, and that is checked on the host's platform only. Under QEMU 8.2
+# emulation of s390x, Asterisk never boots and keeps a CPU busy, so s390x is not
+# in PLT_LIST by default. To test it anyway: make test-plats PLT_LIST=s390x.
+#
+test-plats:
+	for p in $(PLT_LIST); do \
+	case $$p in amd64) a=x86_64;; arm64) a=aarch64;; arm/v7) a=armv7;; \
+	arm/v6) a=armhf;; *) a=$$p;; esac; \
+	echo "# platform linux/$$p ($$a)"; \
+	docker rm -f $(PLT_NAME) >/dev/null 2>&1; \
+	docker run -d --pull never --platform linux/$$p $(CAP_ENV) --name $(PLT_NAME) \
+	$(TST_REPO):$(call bld_tag,$(PLT_TGT),$(TST_VER)) >/dev/null || exit 1; \
+	ok=; t0=$$(date +%s); while [ $$(( $$(date +%s) - t0 )) -lt $(PLT_W8T) ]; do \
+	docker exec $(PLT_NAME) timeout 10 asterisk -x "core waitfullybooted" 2>/dev/null \
+	| grep -q "fully booted" && { ok=$$(( $$(date +%s) - t0 )); break; }; \
+	sleep 1; done; \
+	got=$$(docker exec $(PLT_NAME) apk --print-arch); \
+	mods=$$(docker exec $(PLT_NAME) timeout 10 asterisk -x "module show" | sed -n 's/^\([0-9]*\) modules loaded/\1/p'); \
+	g729=$$(docker exec $(PLT_NAME) timeout 10 asterisk -x "module show like codec_g729" | grep -c "^codec_g729"); \
+	nft=$$(docker exec $(PLT_NAME) nft list table ip autoban >/dev/null 2>&1 && echo yes || echo no); \
+	emu=; [ "$$p" = "$$(docker version -f '{{.Server.Arch}}')" ] || emu=" (emulated, not checked)"; \
+	docker rm -f $(PLT_NAME) >/dev/null; \
+	echo "linux/$$p: arch $$got, booted after $${ok:-more than $(PLT_W8T)}s, $${mods:-0} modules, g729 $$g729, autoban table $$nft$$emu"; \
+	[ -n "$$ok" ] && [ "$$got" = "$$a" ] && [ "$${mods:-0}" -ge $(PLT_MIN) ] || exit 1; \
+	[ -n "$$emu" ] || [ "$$nft" = yes ] || exit 1; \
+	case $$p in amd64) [ "$$g729" = 1 ];; *) [ "$$g729" = 0 ];; esac || exit 1; \
+	done
+	#
+	#
+	# test (plats) success ☺
+	#
+	#
+	#
+
 test-ping_%: test-version_%
 	#
 	#
@@ -964,10 +1011,13 @@ test-wait_%:
 test-up-net:
 	docker network create $(NET_NAME) 2>/dev/null || true
 
-test-down: test-down_0 test-down_5 test-down_12 test-down_14 test-down-net
+test-down: test-down_0 test-down_5 test-down_12 test-down_14 test-down-plats test-down-net
 
 test-down_%:
 	docker rm -fv $(PBX_NAME) 2>/dev/null || true
+
+test-down-plats:
+	docker rm -fv $(PLT_NAME) 2>/dev/null || true
 
 test-down-net:
 	docker network rm $(NET_NAME) 2>/dev/null || true

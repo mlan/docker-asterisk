@@ -21,11 +21,12 @@ BLD_CBIN ?= $(foreach c,g723 g729,$(foreach p,$(BLD_CCPU),\
 	sub/codecs/download/codec_$(c)-$(BLD_CVER)-gcc4-glibc-$(p).so))
 BLD_DNLD ?= curl -f -o
 BLD_KIT  ?= DOCKER_BUILDKIT=1
+comma    := ,
 
 TST_REPO ?= $(BLD_REPO)
 TST_VER  ?= $(BLD_VER)
 TST_ENV  ?= -C test
-TST_TGTE ?= $(addprefix test-,all diff down env htop logs sh sv)
+TST_TGTE ?= $(addprefix test-,all diff down env htop logs plats sh sv)
 TST_INDX ?= 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 TST_TGTI ?= $(addprefix test_,$(TST_INDX)) $(addprefix test-up_,$(TST_INDX))
 
@@ -45,8 +46,19 @@ build-all: $(addprefix build_,$(BLD_TGTS))
 
 build: build_$(BLD_TGT)
 
-build-plats:
+build-plats: check-plats
 	$(MAKE) build-all BLD_PLAT=$(BLD_PLATS)
+
+#
+# Check that the builder supports all platforms in BLD_PLATS, that is, that
+# QEMU emulation is registered for the ones other than the host's.
+#
+check-plats:
+	@plats=$$(docker buildx inspect $$(docker context show) | sed -n 's/^Platforms: *//p' | tr -d ' '); \
+	miss=; for p in $(subst $(comma), ,$(BLD_PLATS)); do \
+	case ",$$plats," in *,$$p,*) ;; *) miss="$$miss $$p";; esac; done; \
+	[ -z "$$miss" ] || { echo "The builder does not support:$$miss"; \
+	echo "Register QEMU emulation, see Multi-platform build in README.md."; exit 1; }
 
 build_%: pre_build
 	$(BLD_KIT) docker build $(BLD_ARC) $(BLD_ARG) \

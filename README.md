@@ -420,4 +420,11 @@ src/notused
 
 By default, `make build-all` builds the images for `linux/amd64` only, set by `BLD_PLAT`. To build them for all supported platforms, listed in `BLD_PLATS`, run `make build-plats`. These are `linux/amd64`, `linux/arm64`, `linux/arm/v7`, `linux/arm/v6`, `linux/ppc64le`, `linux/riscv64` and `linux/s390x`, which are all Alpine architectures for which there is an `alpine` base image, except `linux/386`, where Asterisk crashes with the configuration provided. Keeping images of several platforms under one tag needs the [containerd image store](https://docs.docker.com/engine/storage/containerd/).
 
-Building for a platform other than the host's needs QEMU emulation. To register it on the host, which changes a kernel setting and needs a privileged container, run `make binfmt` once.
+Building for a platform other than the host's needs QEMU emulation, registered in the kernel of the host. `make build-plats` first checks that the builder supports all platforms in `BLD_PLATS`, and stops with a message if not. There are two ways to register emulation:
+
+- Install the QEMU user-mode emulators of the host distribution, which registers them at every boot. On Debian and Ubuntu: `sudo apt install qemu-user-static`.
+- Run `make binfmt`, which registers them using a privileged container. The registration is lost when the host reboots, so run it again after each reboot.
+
+Since the build only installs packages and compiles nothing, emulation is not that slow. On a host with 2 CPUs, building the `full` image for `linux/arm64` took about twice as long as for `linux/amd64`, and for all platforms about 3 minutes.
+
+To check the images of the platforms, run `make test-plats`. For each platform it starts the `full` image, which must exist locally, and checks its architecture, that Asterisk boots and loads its modules, and that the G.729 codec is included on `amd64` only. The images of other platforms than the host's run using emulation, so they boot slower, in about 15 seconds instead of 4. QEMU does not emulate the netlink sockets that `nft` uses, so AutoBan cannot set up its nftables table in emulated containers, and that is checked on the host's platform only. Under emulation of `linux/s390x`, Asterisk does not boot, so that platform is built but not tested by default; to try it, run `make test-plats PLT_LIST=s390x`.
